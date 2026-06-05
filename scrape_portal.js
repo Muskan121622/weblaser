@@ -2,7 +2,7 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 const XLSX = require('./node_modules/xlsx');
-const { solveCaptcha } = require('./captcha_solver');
+const { solveCaptcha, preprocessCaptcha, screenshotCaptchaElement, waitForCaptchaImage } = require('./captcha_solver');
 
 // -----------------------------------------------------------------------
 // CONFIGURATION & SETUP
