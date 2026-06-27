@@ -2,7 +2,7 @@ import pypdf
 import json
 import re
 
-pdf_path = r"c:\Users\muska_ak5dqij\OneDrive\Desktop\web scrap\AI development1.pdf"
+pdf_path = r"c:\Users\Alok Das\Desktop\webscrape\webscrap1\AI development1.pdf"
 reader = pypdf.PdfReader(pdf_path)
 
 portals = []
@@ -34,7 +34,7 @@ for p in portals:
         seen.add(p_clean)
         unique_portals.append(p)
 
-output_path = r"c:\Users\muska_ak5dqij\OneDrive\Desktop\web scrap\portals.json"
+output_path = r"c:\Users\Alok Das\Desktop\webscrape\webscrap1\portals.json"
 with open(output_path, 'w', encoding='utf-8') as f:
     json.dump(unique_portals, f, indent=4)
 

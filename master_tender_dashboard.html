@@ -1,0 +1,1374 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Master Tender Excel Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #f8fafc;
+      color: #334155;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .app-header h1 {
+      font-size: 20px;
+      margin: 0;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .app-header .meta {
+      color: #64748b;
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    .app-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .left-pane {
+      display: flex;
+      flex-direction: column;
+      width: 68%;
+      background: #f8fafc;
+      min-height: 0;
+    }
+    .resizer {
+      width: 6px;
+      background: #e2e8f0;
+      cursor: col-resize;
+      flex-shrink: 0;
+      transition: background 0.2s;
+      z-index: 100;
+    }
+    .resizer:hover, .resizer.dragging {
+      background: #3b82f6;
+    }
+    .right-pane {
+      width: 32%;
+      background: #f8fafc;
+      overflow-y: auto;
+      padding: 16px;
+      min-height: 0;
+      border-left: 1px solid #e2e8f0;
+    }
+    .filter-card {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 20px;
+      flex-shrink: 0;
+    }
+    .table-container {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: auto;
+      background: #ffffff;
+      min-height: 0;
+    }
+    
+    #mainTable {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 2400px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      text-align: left;
+      font-size: 12.5px;
+      vertical-align: top;
+      color: #334155;
+    }
+    th {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    
+    .empty {
+      color: #94a3b8;
+      padding: 12px;
+    }
+    .count {
+      background: #3b82f6;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .badge {
+      background: #f1f5f9;
+      color: #475569;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      border: 1px solid #e2e8f0;
+      display: inline-block;
+      font-weight: 600;
+    }
+    .nowrap {
+      white-space: nowrap;
+    }
+    .small-note {
+      color: #64748b;
+      font-size: 11px;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    
+    tr.row {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    tr.row:hover {
+      background: #f8fafc;
+    }
+    tr.row.selected {
+      background: #e0f2fe !important;
+    }
+    tr.row.selected td {
+      border-bottom-color: #bae6fd;
+      color: #0369a1;
+    }
+    tr.row.selected td:first-child {
+      border-left: 3px solid #0284c7;
+      padding-left: 7px;
+    }
+    
+    /* Scrollbar customization */
+    ::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border: 2.5px solid #f1f5f9;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    input, select, button {
+      font-family: inherit;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #3b82f6 !important;
+      box-shadow: 0 0 0 2px #3b82f630;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      background: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+    }
+
+    /* Details Panel Styling */
+    .placeholder-details {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #94a3b8;
+      text-align: center;
+      padding: 40px;
+    }
+    .placeholder-details svg {
+      margin-bottom: 16px;
+      stroke: #94a3b8;
+    }
+    .placeholder-details p {
+      font-size: 14px;
+      font-weight: 500;
+    }
+    
+    .detail-container {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .detail-header {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 16px;
+    }
+    .detail-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #0f172a;
+      margin: 10px 0;
+      line-height: 1.5;
+    }
+    .detail-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0284c7;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .pdf-btn {
+      display: inline-flex;
+      align-items: center;
+      background: #f1f5f9;
+      color: #0284c7;
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-right: 8px;
+      border: 1px solid #cbd5e1;
+      transition: all 0.2s;
+    }
+    .pdf-btn:hover {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #025a87;
+    }
+    
+    #detailBox table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+      background: #ffffff;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+    }
+    #detailBox th, #detailBox td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12px;
+      color: #334155;
+    }
+    #detailBox th {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 600;
+      text-align: left;
+    }
+    #detailBox tr:last-child td {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div>
+        <h1>Master Tender Excel Dashboard</h1>
+        <div class="meta">Target sheet view linked dynamically with crawler metadata.</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="badge" id="updated">Loading excel sheet...</div>
+        <div class="count" id="total">0 tenders</div>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- Left Pane -->
+      <div class="left-pane">
+        <div class="filter-card">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="q" placeholder="Search Docket, Title, Client, ID, BG..." style="flex:1;min-width:200px;padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a" />
+            
+            <select id="sheetFilter" style="padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a">
+              <option value="">All sheets</option>
+              <option value="LASER">LASER</option>
+              <option value="UIC">UIC</option>
+              <option value="GMD">GMD</option>
+            </select>
+            
+            <select id="mdFilter" style="padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a">
+              <option value="">MD Decision (All)</option>
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+              <option value="PENDING">PENDING</option>
+            </select>
+            
+            <select id="raFilter" style="padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a">
+              <option value="">Reverse Auction (All)</option>
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+
+            <select id="emdFilter" style="padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a">
+              <option value="">EMD Type (All)</option>
+              <option value="BG">BG</option>
+              <option value="NEFT">NEFT / Online</option>
+              <option value="EXEMPTED">Exempted</option>
+            </select>
+
+            <select id="pdfFilter" style="padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a">
+              <option value="">Has PDF (All)</option>
+              <option value="YES">Yes</option>
+              <option value="NO">No</option>
+            </select>
+            
+            <select id="participatedFilter" style="padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a">
+              <option value="">Participated (All)</option>
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+            
+            <button id="clear" style="padding:8px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a">Clear</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table id="mainTable">
+            <thead>
+              <tr>
+                <th style="width:1.5%">S.No</th>
+                <th style="width:3%">Sheet</th>
+                <th style="width:4%">Docket No</th>
+                <th style="width:7%">Tender ID | Portal</th>
+                <th style="width:12%">Title / Organisation</th>
+                <th style="width:6%">Status</th>
+                <th style="width:4%">Quantity</th>
+                <th style="width:5%">Submitted Date</th>
+                <th style="width:3%">RA</th>
+                <th style="width:5%">RA Date</th>
+                <th style="width:5%">EMD Payment</th>
+                <th style="width:6%">BG / UTR No</th>
+                <th style="width:5%">EMD Validity</th>
+                <th style="width:5%">Bid Validity Expired</th>
+                <th style="width:4%">Keyword</th>
+                <th style="width:10%">Bids List (Bidder | Status)</th>
+                <th style="width:10%">Financial (Bidder | Rank)</th>
+                <th style="width:7%">Awarded (Bidder | Amount)</th>
+                <th style="width:7%">Contract (Value | Date | Days)</th>
+              </tr>
+            </thead>
+            <tbody id="rows">
+              <tr><td colspan="19" class="empty">Parsing excel spreadsheet...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Resizer Bar -->
+      <div class="resizer" id="dragResizer"></div>
+
+      <!-- Right Pane -->
+      <div class="right-pane" id="detailBox">
+        <div class="placeholder-details">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <p>Select a tender from the list to view its full details.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// Helpers
+function safeUrl(u){ try{ return String(u).replace(/\\/g,'/'); }catch{ return u; } }
+function firstArray(obj, names){
+  for(const n of names){ if (Array.isArray(obj[n]) && obj[n].length) return obj[n]; }
+  for(const k of Object.keys(obj||{})) if (Array.isArray(obj[k]) && obj[k].length && typeof obj[k][0] === 'object') return obj[k];
+  return null;
+}
+
+function formatExcelDate(val) {
+  if (val === null || val === undefined || String(val).trim() === '' || String(val).trim() === '-') return '-';
+  const num = Number(val);
+  if (!isNaN(num) && num > 30000 && num < 60000) {
+    const date = new Date(Math.round((num - 25569) * 86400 * 1000));
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const d = String(date.getUTCDate()).padStart(2, '0');
+    const m = months[date.getUTCMonth()];
+    const y = date.getUTCFullYear();
+    return `${d}-${m}-${y}`;
+  }
+  return String(val);
+}
+
+function formatCellVal(key, val) {
+  if (/date|validity|expired|submited|opening/i.test(key)) {
+    return formatExcelDate(val);
+  }
+  return val;
+}
+
+function parseRemarks(remarks) {
+  if (!remarks) return { bids: [], fin: [] };
+  const lines = remarks.split(/\r?\n/);
+  const bids = [];
+  const fin = [];
+  
+  let currentBidder = null;
+  
+  for (let line of lines) {
+    line = line.trim();
+    if (!line) continue;
+    
+    const numberedMatch = line.match(/^(\d+)[\).\s\t]+(.*)$/);
+    if (numberedMatch) {
+      const bidNum = numberedMatch[1];
+      let content = numberedMatch[2].trim();
+      
+      let bidderName = content;
+      let value = '';
+      let rank = '';
+      let status = 'Participated';
+      let remarksText = '';
+      
+      const rankMatch = content.match(/\b(L\d+)\b/i);
+      if (rankMatch) {
+        rank = rankMatch[1].toUpperCase();
+        status = rank;
+        content = content.replace(/\bL\d+\b/gi, '').trim();
+      }
+      
+      const rsMatch = content.match(/Rs\.?\s*([0-9.,\/]+-?)/i) || content.match(/\((?:Rs\.?\s*)?([0-9.,\/]+-?)\)/i);
+      if (rsMatch) {
+        value = rsMatch[1].replace(/[-\/]/g, '').trim();
+        const numericValue = Number(value.replace(/,/g, ''));
+        if (!isNaN(numericValue)) {
+          value = numericValue;
+        }
+      }
+      
+      let cleanedContent = content;
+      cleanedContent = cleanedContent.replace(/Rs\.?\s*[0-9.,\/]+-?/gi, '').trim();
+      cleanedContent = cleanedContent.replace(/\((?:Rs\.?\s*)?[0-9.,\/]+-?\)/gi, '').trim();
+      cleanedContent = cleanedContent.replace(/[\(\)\-]$/g, '').trim();
+      
+      const parts = cleanedContent.split(/\s*-\s*/);
+      if (parts.length > 0) {
+        bidderName = parts[0].trim();
+        if (parts.length > 1) {
+          remarksText = parts.slice(1).join(' - ').trim();
+        }
+      }
+      
+      if (bidderName && bidderName.length > 2 && !/^(Docket|Tender|SWG|Schedule|Details)/i.test(bidderName)) {
+        bidderName = bidderName.replace(/[\s\-\(]+$/, '').trim();
+        remarksText = remarksText.replace(/^\(/, '').replace(/\)$/, '').trim();
+        
+        currentBidder = {
+          BidNumber: bidNum,
+          BidderName: bidderName,
+          Status: status,
+          Remarks: remarksText || (rank ? rank : '')
+        };
+        
+        bids.push(currentBidder);
+        
+        fin.push({
+          BidNumber: bidNum,
+          BidderName: bidderName,
+          Value: value || 0,
+          Rank: rank || '-'
+        });
+      }
+    } else if (currentBidder) {
+      let val = '';
+      let rk = '';
+      
+      const rankMatch = line.match(/\b(L\d+)\b/i);
+      if (rankMatch) rk = rankMatch[1].toUpperCase();
+      
+      const rsMatch = line.match(/(?:Rs\.?\s*)?([1-9]\d{2,}(?:,\d{3})*(?:\.\d+)?)(?:\s*\/-)?/i);
+      if (rsMatch) {
+        const cleaned = rsMatch[1].replace(/,/g, '').trim();
+        const numVal = Number(cleaned);
+        if (!isNaN(numVal) && numVal > 0) val = numVal;
+      }
+      
+      if (val || rk) {
+        if (currentBidder.Remarks) {
+          currentBidder.Remarks += `; ${line}`;
+        } else {
+          currentBidder.Remarks = line;
+        }
+        
+        if (rk && (!currentBidder.Status || currentBidder.Status === 'Participated')) {
+          currentBidder.Status = rk;
+        }
+        
+        fin.push({
+          BidNumber: currentBidder.BidNumber,
+          BidderName: `${currentBidder.BidderName} (${line.split('-')[0].trim()})`,
+          Value: val || 0,
+          Rank: rk || '-'
+        });
+      }
+    }
+  }
+  
+  fin.sort((a,b) => {
+    const ra = (a.Rank||'').match(/L?(\d+)/i);
+    const rb = (b.Rank||'').match(/L?(\d+)/i);
+    if (ra && rb) return Number(ra[1]) - Number(rb[1]);
+    if (a.Value && b.Value) return a.Value - b.Value;
+    return 0;
+  });
+  
+  return { bids, fin };
+}
+function fmtCurrency(v){ if (v==null||v===undefined) return '-'; const n=Number(String(v).replace(/[^0-9.-]/g,'')); if (Number.isNaN(n)) return v; return n.toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}); }
+
+let tendersData = [];
+let excelRows = [];
+let consolidatedData = [];
+
+function extractTenderFields(t){
+  const id = t.TenderID || t.tender_id || t.tenderId || t.id || t.Tender || '-';
+  const portal = t.Portal || t.portal || t.Source || t.PortalName || '-';
+  const title = t.Title || t.TenderTitle || t.tender_title || t.TitleText || '-';
+  const keyword = t.Keyword || t.keyword || t.MatchedKeyword || t.Match || '';
+  const pdfs = Array.isArray(t.DownloadedPDFs) ? t.DownloadedPDFs.filter(Boolean) : (t.DownloadedPDFs ? (typeof t.DownloadedPDFs === 'string' ? t.DownloadedPDFs.split(',').map(x=>x.trim()).filter(Boolean) : [t.DownloadedPDFs]) : []);
+  const pdfCount = pdfs.length;
+  const bids = Array.isArray(t.bids) ? t.bids : Array.isArray(t.Bids) ? t.Bids : firstArray(t, ['Bids','bids','BidsList','BidList','Bid_List','Bids_array']) || [];
+  const fin = Array.isArray(t.financialBids) ? t.financialBids : Array.isArray(t.fin) ? t.fin : firstArray(t, ['FinancialEvaluation','FinancialEval','Financial','FinancialEvaluationList','Financials','financialBids','FinancialBids']) || [];
+  const awarded = Array.isArray(t.awardedBids) ? t.awardedBids : Array.isArray(t.awarded) ? t.awarded : firstArray(t, ['AwardedBids','Awarded','Award','AwardList','awardedBids','Awardedbids']) || [];
+  const awardedTop = (awarded && awarded[0]) || null;
+  const awardedSummary = awardedTop ? { bidder: awardedTop.BidderName || awardedTop.bidder || awardedTop.Name || '-', value: awardedTop.Value || awardedTop.AwardedValue || awardedTop.Amount || '-', currency: awardedTop.Currency || awardedTop.AwardedCurrency || 'INR' } : null;
+
+  function findOrg(r){
+    const keys = Object.keys(r||{});
+    for(const k of keys){ if (/organisation|organization|org\b|company|dept|zone|region/i.test(k) && typeof r[k] === 'string' && r[k].trim()) return r[k]; }
+    return r.OrganisationChain || r['Organisation Chain'] || r.org || '';
+  }
+  let organisationChain = findOrg(t) || '';
+  if (organisationChain.includes('Active Tenders') || organisationChain.includes('Closing Date')) {
+    const m = id.match(/^\d{4}_([A-Z0-9]+)_/);
+    organisationChain = m ? m[1] : '';
+  }
+
+  const contractValue = findKeyContains(t, /total contract value|contract value|award(ed)? value|total value|total awarded value/i) || '';
+  const contractDate = findKeyContains(t, /contract date|aoc date|award date|contracted on/i) || '';
+  const contractDays = findKeyContains(t, /work completion period|completion days|period in days|work completion|days/i) || '';
+  return { raw: t, id, portal, title, keyword, pdfs, pdfCount, bids, fin, awarded, awardedSummary, organisationChain, contractValue, contractDate, contractDays };
+}
+
+function findKeyContains(obj, rx){ for(const k of Object.keys(obj||{})){ if (rx.test(k)) return obj[k]; } return null; }
+
+// Keywords list: loaded dynamically from keywords.json if possible
+let keywordList = [];
+async function loadKeywords(){
+  try{
+    const res = await fetch('keywords.json?'+Date.now());
+    if (!res.ok) return [];
+    const obj = await res.json();
+    const cols = obj.columns || {};
+    const keys = [];
+    for (const k of Object.keys(cols)){
+      for (const v of cols[k]) keys.push(v.toString().toLowerCase());
+    }
+    keywordList = Array.from(new Set(keys));
+    return keywordList;
+  }catch(e){ console.warn('Could not load keywords.json', e); return []; }
+}
+
+function matchKeywordsFor(t){
+  const raw = t.raw || {};
+  function gatherByKeyRx(rx){
+    const parts = [];
+    for (const k of Object.keys(raw || {})){ if (rx.test(k) && raw[k]) parts.push(String(raw[k])); }
+    return parts.join(' ');
+  }
+  const aocText = gatherByKeyRx(/aoc|contract date|total contract value|contract value|award(ed)? value/i);
+  const techText = gatherByKeyRx(/technical bid|technical evaluation|technical bid opening|technical/i);
+  const allText = [t.title||'', t.organisationChain||'', JSON.stringify(raw||{})].join(' ');
+  const finText = (Array.isArray(t.financialBids) ? t.financialBids : (Array.isArray(t.fin) ? t.fin : [])).map(x=>[x.bidderName||x.BidderName||x.bidder||x.Bidder||'', x.value||x.Value||x.AwardedValue||x.Amount||''].join(' ')).join(' ');
+  const retenderText = gatherByKeyRx(/retender|re-?tender|reinvite/i);
+  const cancelText = gatherByKeyRx(/cancel|cancelled|withdrawn|terminated/i);
+
+  const buckets = [ ['AOC', aocText], ['Technical', techText], ['All', allText], ['Financial', finText], ['Retender', retenderText], ['Cancel', cancelText] ];
+  const found = [];
+  const used = new Set();
+  for (const [bucketName, text] of buckets){
+    if (!text) continue;
+    const hay = text.toLowerCase();
+    for (const k of keywordList){
+      if (!k) continue;
+      const key = k.toLowerCase();
+      if (hay.includes(key) && !used.has(key)){
+        used.add(key);
+        found.push(`${k.toUpperCase()} (${bucketName})`);
+      }
+    }
+    if (found.length) break;
+  }
+  if (!found.length){
+    const fullHay = [aocText, techText, allText, finText, retenderText, cancelText].join(' ').toLowerCase();
+    for (const k of keywordList){ if (k && fullHay.includes(k.toLowerCase())) found.push(k.toUpperCase()); }
+  }
+  return found;
+}
+
+// Extract Tender ID from raw Excel column text
+function extractId(text) {
+  if (!text) return '';
+  const gepnic = text.match(/\b\d{4}_[A-Z0-9]+_\d+_\d+\b/i);
+  if (gepnic) return gepnic[0];
+  const gem = text.match(/\bGEM\/\d{4}\/[A-Z]\/\d+\b/i);
+  if (gem) return gem[0];
+  const label = text.match(/(?:Tender\s*ID|Tender\s*Id|Id|ID|Online\s*No)[\s:-]+([A-Z0-9_/-]+)/i);
+  if (label) {
+    const val = label[1].trim();
+    if (val.length >= 4) return val;
+  }
+  return '';
+}
+
+async function loadExcelAndScraped() {
+  try {
+    document.getElementById('updated').textContent = 'Loading scraper files...';
+    await loadKeywords();
+
+    // 1. Fetch scraper data
+    let scrapedData = [];
+    let pdfData = [];
+    let detailsData = {};
+
+    const [scrapedRes, pdfRes, detailsRes] = await Promise.all([
+      fetch('scraped_tenders.json?'+Date.now()).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('pdf_extracted_data.json?'+Date.now()).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('tender_details.json?'+Date.now()).then(r => r.ok ? r.json() : {}).catch(() => {})
+    ]);
+
+    const mergedMap = new Map();
+
+    scrapedRes.forEach(t => {
+      const id = t.TenderID || t.tender_id || t.tenderId || t.id || '-';
+      const portal = t.Portal || t.portal || '-';
+      const title = t.CleanTitle || t.TitleAndRefNo || '-';
+      let organisationChain = t.OrganisationChain || t.org || '';
+      if (organisationChain.includes('Active Tenders') || organisationChain.includes('Closing Date')) {
+        const m = id.match(/^\d{4}_([A-Z0-9]+)_/);
+        organisationChain = m ? m[1] : '';
+      }
+      const keyword = t.Keyword || t.keyword || '';
+      let pdfs = Array.isArray(t.DownloadedPDFs) ? t.DownloadedPDFs.filter(Boolean) : (t.DownloadedPDFs ? t.DownloadedPDFs.split(',').map(x=>x.trim()).filter(Boolean) : []);
+
+      mergedMap.set(id, {
+        raw: t, id, portal, title, keyword, pdfs, pdfCount: pdfs.length,
+        bids: [], fin: [], awarded: [], awardedSummary: null, organisationChain,
+        contractValue: '', contractDate: '', contractDays: ''
+      });
+    });
+
+    Object.values(detailsRes || {}).forEach(t => {
+      const node = extractTenderFields(t);
+      if (!node || !node.id) return;
+      if (mergedMap.has(node.id)) {
+        const existing = mergedMap.get(node.id);
+        const mergedPdfs = Array.from(new Set([...(existing.pdfs || []), ...(node.pdfs || [])]));
+        mergedMap.set(node.id, {
+          ...existing, ...node, pdfs: mergedPdfs, pdfCount: mergedPdfs.length,
+          raw: { ...(existing.raw || {}), ...(node.raw || {}) }
+        });
+      } else {
+        mergedMap.set(node.id, node);
+      }
+    });
+
+    pdfRes.forEach(r => {
+      const id = r.tenderId || r.tenderID || r.TenderID || '';
+      if (!id) return;
+      const portal = r.portal || r.Portal || '';
+      const title = r.tenderTitle || r.tender_title || '';
+      const organisationChain = r.organisation || r.organisationChain || '';
+      const fin = (r.financialBids || []).map(f => ({ BidNumber: f.bidNumber || '', BidderName: f.bidderName || '', Rank: f.rank || '', Value: f.value || 0 }));
+      const awarded = (r.awardedBids || []).map(a => ({ BidNumber: a.bidNumber || '', BidderName: a.bidderName || '', Value: a.value || 0 }));
+      const bids = (r.bids || []).map(b => ({ BidNumber: b.bidNumber || '', BidderName: b.bidderName || '', SubmittedDate: b.SubmittedDate || '', Status: b.Status || '', Remarks: b.Remarks || '', UpdatedOn: b.UpdatedOn || '' }));
+      const awardedSummary = r.l1Winner ? { bidder: r.l1Winner, value: r.l1Value } : (awarded[0] ? { bidder: awarded[0].BidderName, value: awarded[0].Value } : null);
+
+      const pdfNode = {
+        raw: r, id, portal, title, keyword: '', pdfs: r.pdfPath ? [r.pdfPath] : [], pdfCount: r.pdfPath ? 1 : 0,
+        bids, fin, awarded, awardedSummary, organisationChain,
+        contractValue: r.contractValue || '', contractDate: r.contractDate || '', contractDays: r.workCompletionDays || ''
+      };
+
+      if (mergedMap.has(id)) {
+        const existing = mergedMap.get(id);
+        const mergedPdfs = Array.from(new Set([...(existing.pdfs || []), ...(pdfNode.pdfs || [])]));
+        mergedMap.set(id, {
+          ...existing, ...pdfNode, pdfs: mergedPdfs, pdfCount: mergedPdfs.length,
+          raw: { ...(existing.raw || {}), ...r }
+        });
+      } else {
+        mergedMap.set(id, pdfNode);
+      }
+    });
+
+    // Fetch overrides and apply them to scraper data
+    let overrides = {};
+    const overridesRes = await fetch('user_overrides.json?'+Date.now()).catch(()=>null);
+    if (overridesRes && overridesRes.ok) {
+      try { overrides = await overridesRes.json(); } catch(e){}
+    }
+
+    const items = Array.from(mergedMap.values()).map(n => {
+      if (overrides[n.id]) {
+        const o = overrides[n.id];
+        n.keyword = o.keyword || '';
+        n.status = o.status || '';
+        if (n.raw) {
+          n.raw.StatusCategory = o.status || '';
+          n.raw.Keyword = o.keyword || '';
+          n.raw.TenderStage = o.status || '';
+          n.raw.status = o.status || '';
+          n.raw.Status = o.status || '';
+        }
+      }
+      n.keywordsMatched = n.keyword ? [n.keyword.toUpperCase()] : matchKeywordsFor(n);
+      return n;
+    });
+    tendersData = items;
+
+    // 2. Fetch and parse Excel Sheet
+    document.getElementById('updated').textContent = 'Reading excel spreadsheet...';
+    const excelRes = await fetch('Tender Status Sheet.xlsx?' + Date.now());
+    const ab = await excelRes.arrayBuffer();
+    const workbook = XLSX.read(new Uint8Array(ab), { type: 'array' });
+
+    excelRows = [];
+    const sheets = [
+      { name: 'LASER_Master_Tender_List', type: 'LASER', qtyCol: 'Total Quantity in Meter' },
+      { name: 'UIC_Master_Tender_List', type: 'UIC', qtyCol: 'Total Quantity in KG' },
+      { name: 'GMD_Master_Tender_List', type: 'GMD', qtyCol: 'Total Quantity in PCS' }
+    ];
+
+    sheets.forEach(s => {
+      const sheet = workbook.Sheets[s.name];
+      if (!sheet) return;
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      rows.forEach(r => {
+        const partVal = String(r['Participated'] || '').trim().toUpperCase();
+        if (partVal === 'YES' || partVal === 'NO') {
+          const qty = r[s.qtyCol] || '';
+          r._qtyValue = qty;
+          r._qtyLabel = qty ? `${qty} ${s.type === 'LASER' ? 'Mtr' : s.type === 'UIC' ? 'KG' : 'Pcs'}` : '-';
+          r._sheetType = s.type;
+          r._sheetName = s.name;
+          r._extractedId = extractId(r['Tender No / NIT No with Date'] || '');
+          excelRows.push(r);
+        }
+      });
+    });
+
+    // 3. Merge Excel with Scraper database (with user overrides stubs if unmatched)
+    consolidatedData = excelRows.map((er, idx) => {
+      let matched = null;
+      if (er._extractedId) {
+        matched = tendersData.find(t => t.id && t.id.toLowerCase() === er._extractedId.toLowerCase());
+      }
+      if (!matched) {
+        // Substring check
+        const rawText = String(er['Tender No / NIT No with Date'] || '').toLowerCase();
+        matched = tendersData.find(t => t.id && t.id.length >= 8 && rawText.includes(t.id.toLowerCase()));
+      }
+
+      // If unmatched but has user overrides, build a stub scraper node
+      const finalId = matched ? matched.id : er._extractedId;
+      if (!matched && finalId && overrides[finalId]) {
+        const o = overrides[finalId];
+        matched = {
+          id: finalId,
+          portal: '-',
+          title: er['Name of Work / Item Description?'] || '-',
+          keyword: o.keyword || '',
+          status: o.status || '',
+          pdfs: [],
+          pdfCount: 0,
+          bids: [],
+          fin: [],
+          awarded: [],
+          awardedSummary: null,
+          organisationChain: er['Name of the Client?'] || '',
+          contractValue: '',
+          contractDate: '',
+          contractDays: '',
+          keywordsMatched: o.keyword ? [o.keyword.toUpperCase()] : [],
+          raw: {
+            StatusCategory: o.status || '',
+            Keyword: o.keyword || ''
+          }
+        };
+      }
+
+      return {
+        uid: 'tender_' + idx,
+        excel: er,
+        scraper: matched
+      };
+    });
+
+    document.getElementById('updated').textContent = 'Updated: ' + new Date().toLocaleString();
+    renderMasterList(defaultFilter);
+  } catch (e) {
+    console.error(e);
+    document.getElementById('rows').innerHTML = '<tr><td colspan="19" class="empty">Error loading dashboard files. Ensure Excel sheet and scraper outputs are in the root directory.</td></tr>';
+  }
+}
+
+function makeRow(i, c) {
+  const er = c.excel;
+  const sc = c.scraper;
+
+  // Badge for sheet type and participated status
+  let sheetBadge = '';
+  if (er._sheetType === 'LASER') {
+    sheetBadge = `<span class="badge" style="background:#fee2e2;color:#991b1b;border:none">LASER</span>`;
+  } else if (er._sheetType === 'UIC') {
+    sheetBadge = `<span class="badge" style="background:#dcfce7;color:#166534;border:none">UIC</span>`;
+  } else if (er._sheetType === 'GMD') {
+    sheetBadge = `<span class="badge" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0">GMD</span>`;
+  }
+
+  const partVal = String(er['Participated'] || '').trim().toUpperCase();
+  let partBadge = '';
+  if (partVal === 'YES') {
+    partBadge = `<span class="badge" style="background:#d1fae5;color:#065f46;border:none;margin-left:4px">P:YES</span>`;
+  } else if (partVal === 'NO') {
+    partBadge = `<span class="badge" style="background:#fee2e2;color:#991b1b;border:none;margin-left:4px">P:NO</span>`;
+  }
+
+  // Status Badge (falls back to Excel status if scraper status is missing)
+  let statusBadge = '';
+  const excelStatus = String(er[' Current Status'] || '').trim();
+  const scStatus = sc ? String((sc.raw && (sc.raw.StatusCategory || sc.raw.TenderStage || sc.raw.status || sc.raw.Status || sc.raw.tenderStatus)) || sc.status || '').trim() : '';
+  const finalStatus = scStatus && scStatus !== '-' ? scStatus : excelStatus;
+  
+  if (finalStatus && finalStatus !== '-') {
+    let bg = '#f1f5f9'; let fg = '#475569';
+    if (/aoc|awarded|our favour|favour|won/i.test(finalStatus)) { bg = '#d1fae5'; fg = '#065f46'; }
+    else if (/tech/i.test(finalStatus)) { bg = '#dbeafe'; fg = '#1e40af'; }
+    else if (/fin/i.test(finalStatus)) { bg = '#fef3c7'; fg = '#92400e'; }
+    else if (/cancel|reject|loss/i.test(finalStatus)) { bg = '#fee2e2'; fg = '#991b1b'; }
+    else if (/retender/i.test(finalStatus)) { bg = '#f3e8ff'; fg = '#6b21a8'; }
+    statusBadge = `<div class="small-note"><span class="badge" style="background:${bg};color:${fg};border:none;font-weight:700;padding:2px 4px;font-size:10px">${finalStatus}</span></div>`;
+  }
+
+  // Keywords fallback logic
+  let keywordHtml = sc && sc.keywordsMatched && sc.keywordsMatched.length ? sc.keywordsMatched.join(', ') : '-';
+  if (keywordHtml === '-' && keywordList.length) {
+    const textToMatch = [er['Name of Work / Item Description?'] || '', er['Name of the Client?'] || ''].join(' ').toLowerCase();
+    const matchedKeys = keywordList.filter(k => k && textToMatch.includes(k.toLowerCase())).map(k => k.toUpperCase());
+    if (matchedKeys.length) {
+      keywordHtml = matchedKeys.join(', ');
+    }
+  }
+
+  // Scraper items columns fallback
+  let bidsHtml = '<span class="empty">-</span>';
+  let finHtml = '<span class="empty">-</span>';
+  let awardedHtml = '<span class="empty">-</span>';
+  let contractHtml = '<span class="empty">-</span>';
+  let tenderIdLabel = er._extractedId ? `<div style="font-weight:800">${er._extractedId}</div>` : `<div style="font-weight:600;color:#64748b;font-size:11.5px">${er['Tender No / NIT No with Date'].slice(0, 40)}...</div>`;
+  
+  if (sc) {
+    tenderIdLabel = `<div style="font-weight:800">${sc.id}</div><div class="small-note">${sc.portal}</div>`;
+    
+    if (sc.bids && sc.bids.length) {
+      bidsHtml = sc.bids.map(b => `${b.BidNumber ? b.BidNumber + ' | ' : ''}${b.BidderName}${b.Status ? ' [' + b.Status + ']' : ''}`).join('<br/>');
+    }
+    
+    let finList = (sc.fin || []).map(f=>({ bidder: f.BidderName||f.bidder||f.Name||'', rank: f.Rank||f.rank||f.Position||'', value: f.Value||f.value||f.QuotedValue||f.Amount||'' }));
+    finList.sort((a,b)=>{
+      const ra = (a.rank||'').toString().match(/L?(\d+)/i); const rb = (b.rank||'').toString().match(/L?(\d+)/i);
+      if (ra && rb) return Number(ra[1]) - Number(rb[1]);
+      const na = Number(String(a.value||'').replace(/[^0-9.-]/g,'')); const nb = Number(String(b.value||'').replace(/[^0-9.-]/g,''));
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb; return 0;
+    });
+    if (finList.length) {
+      finHtml = finList.map(f => `${f.rank ? f.rank : 'Rank?'}: ${f.bidder}${f.value ? ' ('+fmtCurrency(f.value)+')' : ''}`).join('<br/>');
+    } else if (sc.bids && sc.bids.length) {
+      finHtml = sc.bids.map((b,idx)=> `${idx+1}. ${b.BidderName}`).join('<br/>');
+    }
+    
+    awardedHtml = sc.awardedSummary ? `${sc.awardedSummary.bidder} | ${fmtCurrency(sc.awardedSummary.value)}` : '<span class="empty">-</span>';
+    
+    let contractParts = [];
+    if (sc.contractValue && String(sc.contractValue).trim() !== '-') contractParts.push(fmtCurrency(sc.contractValue));
+    if (sc.contractDate && String(sc.contractDate).trim() !== '-') contractParts.push(sc.contractDate);
+    if (sc.contractDays && String(sc.contractDays).trim() !== '-') {
+      const daysStr = String(sc.contractDays).trim();
+      contractParts.push(daysStr + (daysStr.toLowerCase().includes('day') ? '' : ' Days'));
+    }
+    if (contractParts.length) contractHtml = contractParts.join(' | ');
+  } else {
+    // Parse Excel Remarks as fallback
+    const fallback = parseRemarks(er['Remarks']);
+    if (fallback.bids && fallback.bids.length) {
+      bidsHtml = fallback.bids.map(b => `${b.BidNumber ? b.BidNumber + ' | ' : ''}${b.BidderName}${b.Status && b.Status !== 'Participated' ? ' [' + b.Status + ']' : ''}`).join('<br/>');
+    }
+    if (fallback.fin && fallback.fin.length) {
+      finHtml = fallback.fin.map(f => `${f.Rank && f.Rank !== '-' ? f.Rank : 'Rank?'}: ${f.BidderName}${f.Value ? ' ('+fmtCurrency(f.Value)+')' : ''}`).join('<br/>');
+    }
+    
+    // Fallback Awarded: Find L1 in parsed remarks
+    const l1 = fallback.fin.find(f => String(f.Rank).toUpperCase() === 'L1');
+    if (l1) {
+      const valStr = l1.Value ? ` | ${fmtCurrency(l1.Value)}` : '';
+      awardedHtml = `${l1.BidderName}${valStr}`;
+    } else {
+      const loiText = String(er['LOI / PO No & Date'] || '').trim();
+      if (loiText) {
+        const valMatch = loiText.match(/Rs\.?\s*([0-9.,]+)/i) || loiText.match(/Value\s*([0-9.,]+)/i);
+        const valStr = valMatch ? ` | ${fmtCurrency(valMatch[1])}` : '';
+        const ourName = er._sheetType === 'LASER' ? 'Laser Power' : er._sheetType === 'UIC' ? 'UIC Udyog' : 'G.M. Dalui';
+        awardedHtml = `${ourName}${valStr}`;
+      }
+    }
+    
+    // Fallback Contract: Parse LOI/PO No & Date column
+    const loiText = String(er['LOI / PO No & Date'] || '').trim();
+    if (loiText) {
+      let val = '';
+      let date = '';
+      const valMatch = loiText.match(/Rs\.?\s*([0-9.,]+)/i) || loiText.match(/Value\s*([0-9.,]+)/i);
+      if (valMatch) val = fmtCurrency(valMatch[1]);
+      
+      const dateMatch = loiText.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\b/) || loiText.match(/\b(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})\b/) || loiText.match(/Dated\s*:\s*([^\n]+)/i) || loiText.match(/Date\s*:\s*([^\n]+)/i);
+      if (dateMatch) {
+        date = dateMatch[1].trim();
+        if (date.toLowerCase().startsWith('dated') || date.toLowerCase().startsWith('date')) {
+          date = date.replace(/^(dated|date|[\s:-])+/i, '').trim();
+        }
+        if (date.length > 15) date = date.slice(0, 15);
+      }
+      
+      const parts = [];
+      if (val) parts.push(val);
+      if (date) parts.push(date);
+      if (parts.length) {
+        contractHtml = parts.join(' | ');
+      } else {
+        contractHtml = `<span class="small-note">${loiText.slice(0, 30)}...</span>`;
+      }
+    }
+  }
+
+  // Quantities & Excel Columns
+  const qtyHtml = er._qtyLabel;
+  const subDateHtml = formatExcelDate(er['Tender Submited Date']);
+  const raHtml = er['Reverse Auction Applicable'] || '-';
+  const raDateHtml = formatExcelDate(er['Reverse Auction Date']);
+  const emdPayHtml = er['EMD Payment Through BG / NEFT'] || '-';
+  const bgUtrHtml = er['BG No / UTR No'] || '-';
+  const emdValidityHtml = formatExcelDate(er['EMD Validity']);
+  const bidValidityExpiredHtml = formatExcelDate(er['Bid Validity Expired']);
+
+  return `<tr data-uid="${c.uid}" class="row">` +
+    `<td class="nowrap">${i+1}</td>` +
+    `<td>${sheetBadge}${partBadge}</td>` +
+    `<td class="nowrap">${er['Docket No'] || '-'}</td>` +
+    `<td>${tenderIdLabel}</td>` +
+    `<td><div style="font-weight:600">${er['Name of Work / Item Description?'] || '-'}</div><div class="small-note">${er['Name of the Client?'] || '-'}</div></td>` +
+    `<td>${statusBadge || '-'}</td>` +
+    `<td class="nowrap">${qtyHtml}</td>` +
+    `<td class="nowrap">${subDateHtml}</td>` +
+    `<td class="nowrap">${raHtml}</td>` +
+    `<td class="nowrap">${raDateHtml}</td>` +
+    `<td class="nowrap">${emdPayHtml}</td>` +
+    `<td class="nowrap">${bgUtrHtml}</td>` +
+    `<td class="nowrap">${emdValidityHtml}</td>` +
+    `<td class="nowrap">${bidValidityExpiredHtml}</td>` +
+    `<td class="nowrap">${keywordHtml}</td>` +
+    `<td>${bidsHtml}</td>` +
+    `<td>${finHtml}</td>` +
+    `<td class="nowrap">${awardedHtml}</td>` +
+    `<td class="nowrap">${contractHtml}</td>` +
+    `</tr>`;
+}
+
+function renderMasterList(filterFn) {
+  const tbody = document.getElementById('rows');
+  const filtered = consolidatedData.filter(filterFn);
+  
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="19" class="empty">No tenders match filters</td></tr>';
+    document.getElementById('total').textContent = '0 tenders';
+    return;
+  }
+  
+  tbody.innerHTML = filtered.map((c, i) => makeRow(i, c)).join('\n');
+  document.getElementById('total').textContent = filtered.length + ' tenders';
+  
+  // click handlers
+  Array.from(tbody.querySelectorAll('tr.row')).forEach(r => {
+    r.addEventListener('click', () => {
+      const match = consolidatedData.find(c => c.uid === r.dataset.uid);
+      if (match) showDetails(match);
+    });
+  });
+}
+
+function showDetails(c) {
+  if (!c) return;
+  const er = c.excel;
+  const sc = c.scraper;
+
+  // Keywords fallback logic for detail view
+  let keywordHtml = sc && sc.keywordsMatched && sc.keywordsMatched.length ? sc.keywordsMatched.join(', ') : '-';
+  if (keywordHtml === '-' && keywordList.length) {
+    const textToMatch = [er['Name of Work / Item Description?'] || '', er['Name of the Client?'] || ''].join(' ').toLowerCase();
+    const matchedKeys = keywordList.filter(k => k && textToMatch.includes(k.toLowerCase())).map(k => k.toUpperCase());
+    if (matchedKeys.length) {
+      keywordHtml = matchedKeys.join(', ');
+    }
+  }
+
+  const tid = (sc && sc.id) || er._extractedId;
+  let overrideBoxHtml = '';
+  if (tid) {
+    const currentStatus = (sc && sc.status) || '';
+    const currentKeyword = (sc && sc.keyword) || '';
+    overrideBoxHtml = `
+      <!-- Manual Override Section -->
+      <div style="margin-top:16px; padding:12px; background:#f1f5f9; border-radius:8px; border:1px solid #cbd5e1">
+        <div class="detail-section-title" style="margin-bottom:8px; color:#0f172a; font-size:11.5px; font-weight:700">Manual Override (Status & Keyword)</div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+          <div style="flex:1; min-width:110px">
+            <select id="editStatus_${tid}" style="width:100%; padding:6px; border-radius:4px; border:1px solid #cbd5e1; background:#ffffff; font-size:12px">
+              <option value="" ${(!currentStatus || currentStatus === '-') ? 'selected' : ''}>-- Select Status --</option>
+              <option value="AOC" ${(currentStatus === 'AOC') ? 'selected' : ''}>AOC</option>
+              <option value="Technical" ${(currentStatus === 'Technical' || currentStatus === 'Technical Bid Opening') ? 'selected' : ''}>Technical</option>
+              <option value="Financial" ${(currentStatus === 'Financial' || currentStatus === 'Financial Bid Opening') ? 'selected' : ''}>Financial</option>
+              <option value="Retender" ${(currentStatus === 'Retender') ? 'selected' : ''}>Retender</option>
+              <option value="Cancelled" ${(currentStatus === 'Cancelled') ? 'selected' : ''}>Cancelled</option>
+            </select>
+          </div>
+          <div style="flex:1.2; min-width:140px">
+            <input type="text" id="editKeyword_${tid}" value="${currentKeyword}" placeholder="Enter keyword..." style="width:100%; padding:6px; border-radius:4px; border:1px solid #cbd5e1; background:#ffffff; font-size:12px" />
+          </div>
+          <button onclick="saveManualOverride('${tid}')" style="padding:6px 12px; border-radius:4px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:600; font-size:12px; cursor:pointer">Save</button>
+        </div>
+      </div>
+    `;
+  }
+
+  let headerHtml = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:800;font-size:18px;color:#0f172a">${er['Docket No'] || 'No Docket No'}</div>
+      <div>
+        <span class="badge">${er._sheetType}</span>
+        <span class="badge" style="${String(er['Participated']).toUpperCase() === 'YES' ? 'background:#d1fae5;color:#065f46' : 'background:#fee2e2;color:#991b1b'};border:none;margin-left:4px">Participated: ${er['Participated']}</span>
+      </div>
+    </div>
+    <div class="detail-title">${er['Name of Work / Item Description?']}</div>
+    <div style="margin-top:6px;font-size:13px;color:#64748b">Client: <strong>${er['Name of the Client?'] || '-'}</strong></div>
+    <div style="margin-top:6px;font-size:13px;color:#0369a1">Matched Keywords: <strong>${keywordHtml}</strong></div>
+    ${overrideBoxHtml}
+  `;
+
+  let pdfsHtml = '';
+  let scraperTablesHtml = '';
+
+  if (sc) {
+    const pdfButtons = sc.pdfs.map(p => {
+      const normPath = safeUrl(p);
+      const filename = normPath.split('/').pop();
+      return `<a class="pdf-btn" href="${normPath}" target="_blank"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>${filename}</a>`;
+    }).join(' ');
+
+    pdfsHtml = `<div style="margin-top:12px">${pdfButtons || '<span class="empty">No PDFs</span>'}</div>`;
+
+    const bidsRows = sc.bids.map((b,i)=>`<tr><td>${i+1}</td><td>${b.BidNumber||b.bid||b.Bid||'-'}</td><td>${b.BidderName||b.bidder||b.Name||'-'}</td><td>${b.SubmittedDate||b.submitted||b.Date||'-'}</td><td>${b.Status||b.status||'-'}</td><td>${b.Remarks||b.remarks||''}</td><td>${b.StatusUpdatedOn||b.UpdatedOn||''}</td></tr>`).join('');
+    const finRows = sc.fin.map((b,i)=>`<tr><td>${i+1}</td><td>${b.BidNumber||b.bid||'-'}</td><td>${b.BidderName||b.bidder||'-'}</td><td>${fmtCurrency(b.Value||b.value||b.QuotedValue||b.Amount)}</td><td>${b.Rank||b.rank||'-'}</td></tr>`).join('');
+    const awardedRows = sc.awarded.map((b,i)=>`<tr><td>${i+1}</td><td>${b.BidNumber||b.bid||'-'}</td><td>${b.BidderName||b.bidder||'-'}</td><td>${b.Currency||b.AwardedCurrency||'INR'}</td><td>${fmtCurrency(b.Value||b.AwardedValue||b.Amount)}</td></tr>`).join('');
+
+    scraperTablesHtml = `
+      <div style="margin-top:20px">
+        <div class="detail-section-title">Bids List</div>
+        ${bidsRows ? `<table><thead><tr><th>S.No</th><th>Bid Number</th><th>Bidder Name</th><th>Submitted</th><th>Status</th><th>Remarks</th><th>Updated On</th></tr></thead><tbody>${bidsRows}</tbody></table>` : '<div class="empty">No bids list available</div>'}
+      </div>
+      <div>
+        <div class="detail-section-title">Financial Evaluation</div>
+        ${finRows ? `<table><thead><tr><th>S.No</th><th>Bid Number</th><th>Bidder</th><th>Value</th><th>Rank</th></tr></thead><tbody>${finRows}</tbody></table>` : '<div class="empty">No financial evaluation data</div>'}
+      </div>
+      <div>
+        <div class="detail-section-title">Awarded Bids</div>
+        ${awardedRows ? `<table><thead><tr><th>S.No</th><th>Bid Number</th><th>Bidder</th><th>Currency</th><th>Value</th></tr></thead><tbody>${awardedRows}</tbody></table>` : '<div class="empty">No awarded bids data</div>'}
+      </div>
+    `;
+  } else {
+    // Fallback Bids & Financial evaluation from Excel Remarks
+    const fallback = parseRemarks(er['Remarks']);
+    if (fallback.bids && fallback.bids.length) {
+      pdfsHtml = `<div style="margin-top:12px;color:#0284c7;font-size:12.5px;font-weight:600">No scraper match (PDF not downloaded). Bids and Financials shown below are parsed from Excel Remarks.</div>`;
+    } else {
+      pdfsHtml = `<div style="margin-top:12px;color:#94a3b8;font-size:12.5px">Not matched in scraper database (No PDF summary or Remarks data available).</div>`;
+    }
+
+    const bidsRows = fallback.bids.map((b,i)=>`<tr><td>${i+1}</td><td>${b.BidNumber||'-'}</td><td>${b.BidderName||'-'}</td><td>-</td><td>${b.Status||'-'}</td><td>${b.Remarks||''}</td><td>-</td></tr>`).join('');
+    const finRows = fallback.fin.map((b,i)=>`<tr><td>${i+1}</td><td>${b.BidNumber||'-'}</td><td>${b.BidderName||'-'}</td><td>${b.Value ? fmtCurrency(b.Value) : '-'}</td><td>${b.Rank||'-'}</td></tr>`).join('');
+
+    if (bidsRows || finRows) {
+      scraperTablesHtml = `
+        <div style="margin-top:20px">
+          <div class="detail-section-title">Bids List (Parsed from Excel Remarks)</div>
+          ${bidsRows ? `<table><thead><tr><th>S.No</th><th>Bid Number</th><th>Bidder Name</th><th>Submitted</th><th>Status</th><th>Remarks</th><th>Updated On</th></tr></thead><tbody>${bidsRows}</tbody></table>` : '<div class="empty">No bids list available</div>'}
+        </div>
+        <div>
+          <div class="detail-section-title">Financial Evaluation (Parsed from Excel Remarks)</div>
+          ${finRows ? `<table><thead><tr><th>S.No</th><th>Bid Number</th><th>Bidder</th><th>Value</th><th>Rank</th></tr></thead><tbody>${finRows}</tbody></table>` : '<div class="empty">No financial evaluation data</div>'}
+        </div>
+      `;
+    }
+  }
+
+  // Render Excel properties table (formatting dates)
+  const excelProps = Object.keys(er)
+    .filter(k => !k.startsWith('_') && er[k] !== '' && k !== 'Name of Work / Item Description?' && k !== 'Name of the Client?' && k !== 'Docket No')
+    .map(k => {
+      const formattedVal = formatCellVal(k, er[k]);
+      return `<tr><td style="font-weight:600;width:40%">${k}</td><td>${formattedVal}</td></tr>`;
+    })
+    .join('');
+
+  const excelTableHtml = `
+    <div style="margin-top:20px">
+      <div class="detail-section-title">Excel Sheet Metadata</div>
+      <table>
+        <tbody>
+          ${excelProps}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  const html = `
+    <div class="detail-container">
+      <div class="detail-header">
+        ${headerHtml}
+        ${pdfsHtml}
+      </div>
+      ${scraperTablesHtml}
+      ${excelTableHtml}
+    </div>
+  `;
+
+  document.getElementById('detailBox').innerHTML = html;
+  document.getElementById('detailBox').scrollTop = 0;
+
+  // Highlight selected row in master table
+  document.querySelectorAll('#rows tr.row').forEach(row => {
+    if (row.getAttribute('data-uid') === c.uid) {
+      row.classList.add('selected');
+    } else {
+      row.classList.remove('selected');
+    }
+  });
+}
+
+async function saveManualOverride(id) {
+  const statusEl = document.getElementById(`editStatus_${id}`);
+  const keywordEl = document.getElementById(`editKeyword_${id}`);
+  if (!statusEl || !keywordEl) return;
+  
+  const status = statusEl.value;
+  const keyword = keywordEl.value.trim();
+  
+  try {
+    const res = await fetch('/api/save-override', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status, keyword })
+    });
+    
+    if (res.ok) {
+      await loadExcelAndScraped();
+      // Keep the current tender selected
+      const updated = consolidatedData.find(c => {
+        const tid = (c.scraper && c.scraper.id) || c.excel._extractedId;
+        return tid === id;
+      });
+      if (updated) showDetails(updated);
+    } else {
+      alert('Failed to save override.');
+    }
+  } catch(e) {
+    console.error('Error saving override:', e);
+    alert('Error saving override.');
+  }
+}
+window.saveManualOverride = saveManualOverride;
+
+function defaultFilter(c) {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const sheet = document.getElementById('sheetFilter').value;
+  const md = document.getElementById('mdFilter').value;
+  const ra = document.getElementById('raFilter').value;
+  const emd = document.getElementById('emdFilter').value;
+  const pdf = document.getElementById('pdfFilter').value;
+  const participated = document.getElementById('participatedFilter').value;
+
+  const er = c.excel;
+  const sc = c.scraper;
+
+  if (sheet && er._sheetType !== sheet) return false;
+  
+  if (participated) {
+    const val = String(er['Participated'] || '').trim().toUpperCase();
+    if (val !== participated) return false;
+  }
+  
+  if (md) {
+    const val = String(er[' Management Decission'] || er["MD sir's decision"] || '').trim().toUpperCase();
+    if (val !== md) return false;
+  }
+  
+  if (ra) {
+    const val = String(er['Reverse Auction Applicable'] || '').trim().toUpperCase();
+    if (val !== ra) return false;
+  }
+  
+  if (emd) {
+    const val = String(er['EMD Payment Through BG / NEFT'] || '').trim().toUpperCase();
+    if (!val.includes(emd.toUpperCase())) return false;
+  }
+  
+  if (pdf) {
+    const hasPdf = sc && sc.pdfCount > 0;
+    if (pdf === 'YES' && !hasPdf) return false;
+    if (pdf === 'NO' && hasPdf) return false;
+  }
+
+  if (!q) return true;
+
+  const bidders = [];
+  if (sc) {
+    (sc.bids||[]).forEach(b => bidders.push(b.BidderName||''));
+    (sc.fin||[]).forEach(f => bidders.push(f.BidderName||''));
+  }
+
+  const hay = [
+    er['Docket No'],
+    er['Tender No / NIT No with Date'],
+    er['Name of Work / Item Description?'],
+    er['Name of the Client?'],
+    er[' Current Status'],
+    er['BG No / UTR No'],
+    er['EMD Payment Through BG / NEFT'],
+    er._extractedId,
+    sc ? sc.id : '',
+    sc ? sc.portal : '',
+    bidders.join(' ')
+  ].filter(Boolean).join(' ').toLowerCase();
+
+  return hay.includes(q);
+}
+
+function populateFilters() {
+  // Can be used to populate select filters dynamically if needed
+}
+
+// Wire Controls
+document.addEventListener('input', (e) => {
+  if (['q', 'sheetFilter', 'mdFilter', 'raFilter', 'emdFilter', 'pdfFilter', 'participatedFilter'].includes(e.target.id)) {
+    renderMasterList(defaultFilter);
+  }
+});
+document.addEventListener('change', (e) => {
+  if (['q', 'sheetFilter', 'mdFilter', 'raFilter', 'emdFilter', 'pdfFilter', 'participatedFilter'].includes(e.target.id)) {
+    renderMasterList(defaultFilter);
+  }
+});
+document.getElementById('q').addEventListener('keyup', () => renderMasterList(defaultFilter));
+
+document.getElementById('clear').addEventListener('click', () => {
+  document.getElementById('q').value = '';
+  document.getElementById('sheetFilter').value = '';
+  document.getElementById('mdFilter').value = '';
+  document.getElementById('raFilter').value = '';
+  document.getElementById('emdFilter').value = '';
+  document.getElementById('pdfFilter').value = '';
+  document.getElementById('participatedFilter').value = '';
+  renderMasterList(defaultFilter);
+});
+
+// Resizer Logic
+const resizer = document.getElementById('dragResizer');
+const leftPane = document.querySelector('.left-pane');
+const rightPane = document.querySelector('.right-pane');
+const appBody = document.querySelector('.app-body');
+
+resizer.addEventListener('mousedown', (e) => {
+  e.preventDefault();
+  resizer.classList.add('dragging');
+  
+  const startX = e.clientX;
+  const startLeftWidth = leftPane.getBoundingClientRect().width;
+  const totalWidth = appBody.getBoundingClientRect().width;
+  
+  function onMouseMove(moveEvent) {
+    const deltaX = moveEvent.clientX - startX;
+    let newLeftWidth = startLeftWidth + deltaX;
+    
+    const minWidth = totalWidth * 0.20;
+    const maxWidth = totalWidth * 0.85;
+    if (newLeftWidth < minWidth) newLeftWidth = minWidth;
+    if (newLeftWidth > maxWidth) newLeftWidth = maxWidth;
+    
+    const leftPct = (newLeftWidth / totalWidth) * 100;
+    leftPane.style.width = `${leftPct}%`;
+    rightPane.style.width = `${100 - leftPct}%`;
+  }
+  
+  function onMouseUp() {
+    resizer.classList.remove('dragging');
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+  }
+  
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+});
+
+// Load data
+loadExcelAndScraped();
+</script>
+</body>
+</html>

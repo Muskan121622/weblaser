@@ -1,5 +1,5 @@
 const { createWorker } = require('tesseract.js');
-const Jimp = require('jimp');
+const { Jimp, ResizeStrategy, intToRGBA } = require('jimp');
 const fs = require('fs');
 const path = require('path');
 
@@ -20,8 +20,8 @@ const path = require('path');
 
 async function preprocessCaptcha(inputBuffer) {
     const img = await Jimp.read(inputBuffer);
-    const W = img.getWidth();
-    const H = img.getHeight();
+    const W = img.width;
+    const H = img.height;
     console.log(`  [Preprocess] Input: ${W}×${H}`);
 
     // Step 1: Create a binary array where ONLY black/dark pixels (R,G,B < 100) are kept.
@@ -31,9 +31,9 @@ async function preprocessCaptcha(inputBuffer) {
     
     for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
-            const rgba = Jimp.intToRGBA(img.getPixelColor(x, y));
+            const rgba = intToRGBA(img.getPixelColor(x, y));
             // Ignore transparent pixels and ignore any colored noise (lines/dots)
-            if (rgba.a > 0 && rgba.r < 100 && rgba.g < 100 && rgba.b < 100) {
+            if (rgba.a > 0 && rgba.r < 50 && rgba.g < 50 && rgba.b < 50) {
                 bin[y * W + x] = 1;
                 blackCount++;
             }
@@ -46,7 +46,7 @@ async function preprocessCaptcha(inputBuffer) {
     let current = bin;
 
     // Step 3: Draw back to Jimp (black text on white background)
-    const out = new Jimp(W, H, 0xFFFFFFFF);
+    const out = new Jimp({ width: W, height: H, color: 0xFFFFFFFF });
     for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
             if (current[y*W+x] === 1) out.setPixelColor(0x000000FF, x, y);
@@ -54,10 +54,10 @@ async function preprocessCaptcha(inputBuffer) {
     }
 
     // Step 4: Scale 4× nearest-neighbor (crisp, no blur) for OCR
-    out.scale(4, Jimp.RESIZE_NEAREST_NEIGHBOR);
-    console.log(`  [Preprocess] Output: ${out.getWidth()}×${out.getHeight()}`);
+    out.scale(4, ResizeStrategy.NEAREST_NEIGHBOR);
+    console.log(`  [Preprocess] Output: ${out.width}×${out.height}`);
 
-    return out.getBufferAsync(Jimp.MIME_PNG);
+    return await out.getBuffer('image/png');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,6 +77,10 @@ async function waitForCaptchaImage(page) {
         await new Promise(r => setTimeout(r, 400));
     } catch (e) {
         console.warn('  [Captcha] Wait error:', e.message);
+        const msg = e.message.toLowerCase();
+        if (msg.includes('timeout') || msg.includes('protocol') || msg.includes('close') || msg.includes('detached') || msg.includes('session')) {
+            throw e;
+        }
     }
 }
 
@@ -87,6 +91,10 @@ async function screenshotCaptchaElement(page) {
         return el.screenshot({ type: 'png' });
     } catch (e) {
         console.warn('  [Captcha] Screenshot failed:', e.message);
+        const msg = e.message.toLowerCase();
+        if (msg.includes('timeout') || msg.includes('protocol') || msg.includes('close') || msg.includes('detached') || msg.includes('session')) {
+            throw e;
+        }
         return null;
     }
 }
@@ -134,6 +142,10 @@ async function solveCaptcha(page) {
 
     } catch (err) {
         console.error('  [Captcha] Error:', err.message);
+        const msg = err.message.toLowerCase();
+        if (msg.includes('timeout') || msg.includes('protocol') || msg.includes('close') || msg.includes('detached') || msg.includes('session')) {
+            throw err;
+        }
         return '';
     } finally {
         if (worker) await worker.terminate();

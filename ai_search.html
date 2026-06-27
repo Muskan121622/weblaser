@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI Semantic Tender Search</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.7);
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.1);
+      --gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .background-glow {
+      position: fixed;
+      top: -20%;
+      left: -10%;
+      width: 50vw;
+      height: 50vw;
+      background: radial-gradient(circle, rgba(59,130,246,0.15) 0%, rgba(15,23,42,0) 70%);
+      border-radius: 50%;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      padding: 40px 20px;
+      box-sizing: border-box;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    h1 {
+      font-size: 3rem;
+      font-weight: 700;
+      margin: 0;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: fadeIn 1s ease-out;
+    }
+
+    p.subtitle {
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      margin-top: 10px;
+    }
+
+    .search-box {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      display: flex;
+      gap: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .search-box:focus-within {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(59,130,246,0.2);
+      border-color: rgba(59,130,246,0.5);
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1.1rem;
+      padding: 10px 16px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    input[type="text"]::placeholder {
+      color: var(--text-muted);
+    }
+
+    button {
+      background: var(--gradient);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 28px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    /* Loading Spinner */
+    .loader {
+      display: none;
+      width: 48px;
+      height: 48px;
+      border: 5px solid var(--card-bg);
+      border-bottom-color: var(--primary);
+      border-radius: 50%;
+      animation: rotation 1s linear infinite;
+      margin: 40px auto;
+    }
+
+    @keyframes rotation {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Results */
+    #results-container {
+      display: none;
+      margin-top: 40px;
+      animation: slideUp 0.5s ease-out;
+    }
+
+    .ai-answer-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 30px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ai-answer-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 4px;
+      background: var(--gradient);
+    }
+
+    .ai-answer-card h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+      color: #a78bfa;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ai-answer-card p {
+      line-height: 1.6;
+      font-size: 1.05rem;
+      white-space: pre-wrap;
+    }
+
+    .tenders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .tender-card {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .tender-card:hover {
+      transform: translateY(-4px);
+      background: rgba(30, 41, 59, 0.8);
+      border-color: var(--primary);
+    }
+
+    .tender-id {
+      font-size: 0.85rem;
+      color: var(--primary);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .tender-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tender-org {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="background-glow"></div>
+
+  <div class="container">
+    <header>
+      <h1>Ask Your Tenders</h1>
+      <p class="subtitle">Powered by Gemini AI Semantic Search</p>
+    </header>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="E.g., What are the latest cable tenders from West Bengal?" onkeypress="handleKeyPress(event)">
+      <button onclick="performSearch()">Search</button>
+    </div>
+
+    <div class="loader" id="loader"></div>
+
+    <div id="results-container">
+      <div class="ai-answer-card">
+        <h2>✨ AI Summary</h2>
+        <p id="aiAnswer">Thinking...</p>
+      </div>
+
+      <h3 style="margin-bottom: 20px;">Source Tenders (<span id="sourceCount">0</span>)</h3>
+      <div class="tenders-grid" id="tendersGrid">
+        <!-- Tender cards will be injected here -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function handleKeyPress(e) {
+      if (e.key === 'Enter') {
+        performSearch();
+      }
+    }
+
+    async function performSearch() {
+      const query = document.getElementById('searchInput').value.trim();
+      if (!query) return;
+
+      // UI State
+      document.getElementById('results-container').style.display = 'none';
+      document.getElementById('loader').style.display = 'block';
+
+      try {
+        const response = await fetch('http://localhost:8000/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: query, top_k: 6 })
+        });
+
+        if (!response.ok) throw new Error('Network response was not ok');
+        
+        const data = await response.json();
+        
+        // Populate Data
+        document.getElementById('aiAnswer').textContent = data.answer;
+        document.getElementById('sourceCount').textContent = data.tenders.length;
+        
+        const grid = document.getElementById('tendersGrid');
+        grid.innerHTML = '';
+        
+        data.tenders.forEach(t => {
+          const card = document.createElement('div');
+          card.className = 'tender-card';
+          card.innerHTML = `
+            <div class="tender-id">${t.tender_id}</div>
+            <div class="tender-title">${t.title}</div>
+            <div class="tender-org">${t.organization}</div>
+          `;
+          grid.appendChild(card);
+        });
+
+        // Show Results
+        document.getElementById('loader').style.display = 'none';
+        document.getElementById('results-container').style.display = 'block';
+
+      } catch (error) {
+        console.error('Error fetching search results:', error);
+        alert('Failed to connect to the Search API. Is uvicorn running on port 8000?');
+        document.getElementById('loader').style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>

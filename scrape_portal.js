@@ -4,6 +4,14 @@ const path = require('path');
 const XLSX = require('./node_modules/xlsx');
 const { solveCaptcha, preprocessCaptcha, screenshotCaptchaElement, waitForCaptchaImage } = require('./captcha_solver');
 
+// Prevent process crashes from unhandled promise rejections or uncaught errors
+process.on('uncaughtException', (err) => {
+    console.error('[CRITICAL] Uncaught Exception:', err.stack || err.message || err);
+});
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('[CRITICAL] Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
 // -----------------------------------------------------------------------
 // CONFIGURATION & SETUP
 // -----------------------------------------------------------------------
@@ -13,32 +21,32 @@ const OUTPUT_DETAILS_PATH  = path.join(__dirname, 'tender_details.json');
 const OUTPUT_EXCEL_PATH    = path.join(__dirname, 'dashboard_results.xlsx');
 const CHECKPOINT_PATH      = path.join(__dirname, 'scraper_checkpoint.json');  // AUTO-RESUME
 
+// Helper to read JSON files safely (stripping UTF-8 BOM if present)
+function readJsonFileSync(filePath, defaultVal = null) {
+    try {
+        if (fs.existsSync(filePath)) {
+            const raw = fs.readFileSync(filePath, 'utf8');
+            return JSON.parse(raw.replace(/^\uFEFF/, ''));
+        }
+    } catch (e) {
+        console.error(`Error parsing JSON from ${filePath}:`, e.message);
+    }
+    return defaultVal;
+}
+
 // Load configurations
 let targetPortals = [];
 let keywordsList = [];
 
-try {
-    if (fs.existsSync(path.join(__dirname, 'portals.json'))) {
-        targetPortals = JSON.parse(fs.readFileSync(path.join(__dirname, 'portals.json'), 'utf8'));
-    } else {
-        targetPortals = ['https://manipurtenders.gov.in', 'https://wbtenders.gov.in'];
-    }
+targetPortals = readJsonFileSync(path.join(__dirname, 'portals.json'), ['https://manipurtenders.gov.in', 'https://wbtenders.gov.in']);
 
-    if (fs.existsSync(path.join(__dirname, 'keywords.json'))) {
-        const kwData = JSON.parse(fs.readFileSync(path.join(__dirname, 'keywords.json'), 'utf8'));
-        // Extract from uniqueKeywords if it exists, otherwise extract and flatten all arrays from the 'columns' object
-        const allKeywords = kwData.uniqueKeywords || (kwData.columns ? Object.values(kwData.columns).flat() : ['CABLE', 'SUB-STATION', 'CONDUCTOR']);
-        // Remove duplicates and filter short keywords
-        const uniqueKws = [...new Set(allKeywords)];
-        // GePNIC requires minimum 4 characters — filter out short keywords
-        keywordsList = uniqueKws.filter(kw => kw && kw.trim().length >= 4);
-        console.log(`Loaded ${uniqueKws.length} unique keywords from config, ${keywordsList.length} valid (≥4 chars).`);
-    } else {
-        keywordsList = ['CABLE', 'SUB-STATION', 'CONDUCTOR'];
-    }
-} catch (e) {
-    console.error('Error loading config files:', e.message);
-    targetPortals = ['https://manipurtenders.gov.in', 'https://wbtenders.gov.in'];
+const kwData = readJsonFileSync(path.join(__dirname, 'keywords.json'));
+if (kwData) {
+    const allKeywords = kwData.uniqueKeywords || (kwData.columns ? Object.values(kwData.columns).flat() : ['CABLE', 'SUB-STATION', 'CONDUCTOR']);
+    const uniqueKws = [...new Set(allKeywords)];
+    keywordsList = uniqueKws.filter(kw => kw && kw.trim().length >= 4);
+    console.log(`Loaded ${uniqueKws.length} unique keywords from config, ${keywordsList.length} valid (≥4 chars).`);
+} else {
     keywordsList = ['CABLE', 'SUB-STATION', 'CONDUCTOR'];
 }
 
@@ -124,8 +132,9 @@ async function handleDownloadCaptcha(page, downloadFolder) {
 
     const beforeFiles = new Set(fs.readdirSync(downloadFolder));
     let attempts = 0;
+    const MAX_DOWNLOAD_CAPTCHA_ATTEMPTS = Infinity;
 
-    while (attempts < 5) {
+    while (attempts < MAX_DOWNLOAD_CAPTCHA_ATTEMPTS) {
         console.log(`    [Download] Attempting download captcha solve (Attempt ${attempts + 1})...`);
         const text = await solveCaptcha(page);
         if (!text || text.length !== 6) {
@@ -234,37 +243,68 @@ function saveResultsToFiles() {
 // MAIN SCRAPER
 // -----------------------------------------------------------------------
 (async () => {
-    console.log('Launching browser for GePNIC multi-portal status scraping...');
-    const browser = await puppeteer.launch({
-        headless: false,
-        userDataDir,
-        defaultViewport: { width: 1366, height: 768 },
-        args: ['--disable-web-security', '--no-sandbox'],
-        protocolTimeout: 300000
-    });
+    while (true) {
+        console.log('\n======================================================');
+        console.log('STARTING NEW SCRAPING SESSION RUN...');
+        console.log('======================================================\n');
 
-    let page = await browser.newPage();
-    page.setDefaultNavigationTimeout(120000);  // 2 min for slow govt portals
-    page.setDefaultTimeout(120000);
-
-    // Helper: get a fresh page if the current one has crashed/detached
-    async function getPage() {
+        // Reload configurations and results dynamically
         try {
-            // Quick check — if the page is detached, isClosed() returns true
-            if (page.isClosed()) throw new Error('Page is closed');
-            await page.evaluate(() => true);  // lightweight ping
-            return page;
+            targetPortals = readJsonFileSync(path.join(__dirname, 'portals.json'), targetPortals);
+            const kwData = readJsonFileSync(path.join(__dirname, 'keywords.json'));
+            if (kwData) {
+                const allKeywords = kwData.uniqueKeywords || (kwData.columns ? Object.values(kwData.columns).flat() : ['CABLE', 'SUB-STATION', 'CONDUCTOR']);
+                const uniqueKws = [...new Set(allKeywords)];
+                keywordsList = uniqueKws.filter(kw => kw && kw.trim().length >= 4);
+            }
+            scrapedResults = readJsonFileSync(OUTPUT_JSON_PATH, scrapedResults);
+            tenderDetailsStore = readJsonFileSync(OUTPUT_DETAILS_PATH, tenderDetailsStore);
         } catch (e) {
-            console.warn('  [Recovery] Page detached/crashed. Creating a fresh page...');
-            try { await page.close().catch(() => {}); } catch(_) {}
-            page = await browser.newPage();
-            page.setDefaultNavigationTimeout(120000);
-            page.setDefaultTimeout(120000);
-            return page;
+            console.error('Error reloading config or results in loop:', e.message);
         }
-    }
 
-    try {
+        // Load checkpoint for auto-resume
+        let checkpoint = { portalIndex: 0, statusIndex: 0, keywordIndex: 0 };
+        if (fs.existsSync(CHECKPOINT_PATH)) {
+            try {
+                checkpoint = JSON.parse(fs.readFileSync(CHECKPOINT_PATH, 'utf8'));
+                console.log(`[RESUME] Resuming from checkpoint: Portal[${checkpoint.portalIndex}] Status[${checkpoint.statusIndex}] Keyword[${checkpoint.keywordIndex}]`);
+            } catch (e) {}
+        }
+
+        console.log('Launching browser for GePNIC multi-portal status scraping...');
+        const browser = await puppeteer.launch({
+            headless: false,
+            userDataDir,
+            defaultViewport: { width: 1366, height: 768 },
+            args: ['--disable-web-security', '--no-sandbox'],
+            protocolTimeout: 300000
+        });
+
+        let page = await browser.newPage();
+        page.setDefaultNavigationTimeout(120000);  // 2 min for slow govt portals
+        page.setDefaultTimeout(120000);
+
+        // Helper: get a fresh page if the current one has crashed/detached
+        async function getPage() {
+            try {
+                // Quick check — if the page is detached, isClosed() returns true
+                if (page.isClosed()) throw new Error('Page is closed');
+                await page.evaluate(() => true);  // lightweight ping
+                return page;
+            } catch (e) {
+                console.warn('  [Recovery] Page detached/crashed. Creating a fresh page...');
+                try { await page.close().catch(() => {}); } catch(_) {}
+                page = await browser.newPage();
+                page.setDefaultNavigationTimeout(120000);
+                page.setDefaultTimeout(120000);
+                return page;
+            }
+        }
+
+        try {
+            const PORTALS_TO_RUN  = targetPortals;
+            const KEYWORDS_TO_RUN = keywordsList;
         for (let portalIdx = checkpoint.portalIndex; portalIdx < PORTALS_TO_RUN.length; portalIdx++) {
             const portal = PORTALS_TO_RUN[portalIdx];
             console.log(`\n======================================================`);
@@ -275,12 +315,17 @@ function saveResultsToFiles() {
             const portalFolder = path.join(downloadsBaseDir, portalHost);
             if (!fs.existsSync(portalFolder)) fs.mkdirSync(portalFolder, { recursive: true });
 
+            let targetNavUrl = portal;
+            if (!targetNavUrl.includes('/nicgep/app') && !targetNavUrl.includes('/epublish/app') && !targetNavUrl.includes('/login.html')) {
+                targetNavUrl = targetNavUrl.endsWith('/') ? targetNavUrl + 'nicgep/app' : targetNavUrl + '/nicgep/app';
+            }
+
             // 1. Navigate to portal (retry up to 3 times on timeout)
             let portalLoaded = false;
             for (let navRetry = 0; navRetry < 3; navRetry++) {
                 try {
                     page = await getPage();  // recover page if it crashed
-                    await page.goto(`${portal}/nicgep/app`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+                    await page.goto(targetNavUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
                     portalLoaded = true;
                     break;
                 } catch (navErr) {
@@ -316,7 +361,7 @@ function saveResultsToFiles() {
                 page.click(`#${statusLinkId}`)
             ]);
 
-            const statusPageUrl = page.url();
+            let statusPageUrl = page.url();
 
             // 3. Search Loop (Statuses x Keywords)
             const startSi = (portalIdx === checkpoint.portalIndex) ? checkpoint.statusIndex : 0;
@@ -328,6 +373,55 @@ function saveResultsToFiles() {
                     saveCheckpoint(portalIdx, si, ki);  // Save position before each search
                     console.log(`\n[*] Searching Status: "${statusOpt.text}" | Keyword: "${keyword}"`);
                     try {
+
+                    // Check if page is healthy. If not, recover it and navigate back to statusPageUrl.
+                    let pageHealthy = false;
+                    try {
+                        if (!page.isClosed()) {
+                            const hasDropdown = await page.evaluate(() => !!document.querySelector('#tenderStatus'));
+                            if (hasDropdown) pageHealthy = true;
+                        }
+                    } catch (e) {
+                        console.warn(`  [Recovery] Page health check failed: ${e.message}`);
+                    }
+
+                    if (!pageHealthy) {
+                        console.log(`  [Recovery] Recreating page and re-establishing session...`);
+                        page = await getPage();
+                        
+                        // Re-navigate to portal to establish session
+                        let sessionReestablished = false;
+                        for (let retry = 0; retry < 3; retry++) {
+                            try {
+                                await page.goto(targetNavUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
+                                const linkId = await page.evaluate(() => {
+                                    const links = Array.from(document.querySelectorAll('a'));
+                                    const match = links.find(l => l.innerText && l.innerText.trim() === 'Tenders Status');
+                                    if (match) {
+                                        if (!match.id) match.id = 'temp_tenders_status_link';
+                                        return match.id;
+                                    }
+                                    return null;
+                                });
+                                if (linkId) {
+                                    await Promise.all([
+                                        page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }),
+                                        page.click(`#${linkId}`)
+                                    ]);
+                                    sessionReestablished = true;
+                                    // Update statusPageUrl dynamically
+                                    statusPageUrl = page.url();
+                                    break;
+                                }
+                            } catch (recErr) {
+                                console.warn(`  [Recovery] Session recovery attempt ${retry + 1} failed: ${recErr.message}`);
+                                await new Promise(r => setTimeout(r, 2000));
+                            }
+                        }
+                        if (!sessionReestablished) {
+                            throw new Error('Failed to recover page and re-establish session');
+                        }
+                    }
 
                     // Reset form cleanly using "Clear" button (no page reload = no flickering)
                     // We put this in a separate evaluate block with a try-catch because some portals (e.g., Manipur) 
@@ -363,15 +457,57 @@ function saveResultsToFiles() {
                     await new Promise(r => setTimeout(r, 600));
 
                     // Select dropdown status
-                    const hasStatusOption = await page.evaluate((val) => {
+                    let hasStatusOption = await page.evaluate((val) => {
                         const sel = document.querySelector('#tenderStatus');
                         if (!sel) return false;
                         return Array.from(sel.options).some(o => o.value === val);
                     }, statusOpt.value);
 
                     if (!hasStatusOption) {
-                        console.warn(`[-] Status option "${statusOpt.text}" not found on this portal. Skipping.`);
-                        continue;
+                        console.warn(`  [Recovery] Status option "${statusOpt.text}" not found. Session may have expired. Re-establishing session...`);
+                        let sessionReestablished = false;
+                        for (let retry = 0; retry < 2; retry++) {
+                            try {
+                                page = await getPage();
+                                await page.goto(targetNavUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
+                                
+                                const recoveryStatusLinkId = await page.evaluate(() => {
+                                    const links = Array.from(document.querySelectorAll('a'));
+                                    const match = links.find(l => l.innerText && l.innerText.trim() === 'Tenders Status');
+                                    if (match) {
+                                        if (!match.id) match.id = 'temp_tenders_status_link';
+                                        return match.id;
+                                    }
+                                    return null;
+                                });
+                                
+                                if (recoveryStatusLinkId) {
+                                    await Promise.all([
+                                        page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }),
+                                        page.click(`#${recoveryStatusLinkId}`)
+                                    ]);
+                                    
+                                    hasStatusOption = await page.evaluate((val) => {
+                                        const sel = document.querySelector('#tenderStatus');
+                                        if (!sel) return false;
+                                        return Array.from(sel.options).some(o => o.value === val);
+                                    }, statusOpt.value);
+                                    
+                                    if (hasStatusOption) {
+                                        console.log(`  [Recovery] Successfully re-established session and found status dropdown.`);
+                                        sessionReestablished = true;
+                                        break;
+                                    }
+                                }
+                            } catch (recoveryErr) {
+                                console.warn(`  [Recovery] Attempt ${retry + 1} failed: ${recoveryErr.message}`);
+                            }
+                        }
+                        
+                        if (!sessionReestablished) {
+                            console.warn(`[-] Status option "${statusOpt.text}" not found on this portal. Skipping.`);
+                            continue;
+                        }
                     }
 
                     await page.select('#tenderStatus', statusOpt.value);
@@ -384,7 +520,7 @@ function saveResultsToFiles() {
 
                     let searchHasData = false;
                     let searchSuccess = false;
-                    const MAX_CAPTCHA_ATTEMPTS = 5;
+                    const MAX_CAPTCHA_ATTEMPTS = Infinity;
 
                     for (let captchaAttempt = 1; captchaAttempt <= MAX_CAPTCHA_ATTEMPTS; captchaAttempt++) {
                         console.log(`  [Captcha] Attempt ${captchaAttempt}/${MAX_CAPTCHA_ATTEMPTS}...`);
@@ -402,7 +538,7 @@ function saveResultsToFiles() {
                                 ]);
                             }
                         } else {
-                            // Solve captcha using OCR
+                           // Solve captcha using OCR
                             const solvedText = await solveCaptcha(page);
                             if (!solvedText || solvedText.length !== 6) {
                                 console.warn(`  [Captcha] OCR returned invalid length: ${solvedText ? solvedText.length : 0} ("${solvedText}"). Expected 6. Refreshing captcha and retrying...`);
@@ -479,13 +615,28 @@ function saveResultsToFiles() {
                             await new Promise(r => setTimeout(r, 2000));
                         } else {
                             // Page changed but no results — could be a server error
-                            console.warn('  [Captcha] Unexpected page state after search. Retrying...');
+                            const url = page.url();
+                            const textSnippet = await page.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' ')).catch(() => '');
+                            console.warn(`  [Captcha] Unexpected page state. URL: ${url}, Text: ${textSnippet}`);
+                            
+                            console.log('  [Recovery] Reloading status page to retry search...');
+                            await page.goto(statusPageUrl, { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => {});
+                            
+                            // Check if status dropdown is present. If not, session is likely dead, so throw to trigger outer recovery
+                            const hasStatusSelect = await page.evaluate(() => !!document.querySelector('#tenderStatus')).catch(() => false);
+                            if (!hasStatusSelect) {
+                                throw new Error('Session expired or search page unavailable (tenderStatus dropdown missing)');
+                            }
+                            
+                            // Re-select status and re-type keyword
+                            await page.select('#tenderStatus', statusOpt.value);
+                            await safelyTypeInput(page, '#KeyWord', keyword);
                             await new Promise(r => setTimeout(r, 1500));
                         }
                     }
 
                     if (!searchSuccess) {
-                        console.warn(`  [AUTO-CAPTCHA] Failed to solve captcha after ${MAX_CAPTCHA_ATTEMPTS} attempts. Skipping keyword.`);
+                        throw new Error(`Failed to solve captcha after ${MAX_CAPTCHA_ATTEMPTS} attempts. Re-launching browser...`);
                     }
 
                     if (!searchHasData) {
@@ -547,10 +698,14 @@ function saveResultsToFiles() {
                             const item = listRows[i];
                             console.log(`  --> Processing Tender [${i + 1}/${listRows.length}] ID: ${item.tenderId}`);
 
-                            // Prevent duplicate scrapes if already complete
-                            if (scrapedResults.some(r => r.TenderID === item.tenderId && r.StatusCategory === statusOpt.text && r.DownloadedPDFs)) {
-                                console.log(`      Tender already scraped under this category. Skipping.`);
-                                continue;
+                            // Date filter: Only process tenders from 1 Jan 2025 onwards.
+                            const yearMatch = item.tenderId.match(/^(\d{4})_/);
+                            if (yearMatch) {
+                                const tenderYear = parseInt(yearMatch[1], 10);
+                                if (tenderYear < 2025) {
+                                    console.log(`      [Skip] Tender ${item.tenderId} is from ${tenderYear} (older than 1 Jan 2025).`);
+                                    continue;
+                                }
                             }
 
                             // Parse Title and RefNo
@@ -564,6 +719,16 @@ function saveResultsToFiles() {
 
                             const tenderFolder = path.join(portalFolder, item.tenderId);
                             if (!fs.existsSync(tenderFolder)) fs.mkdirSync(tenderFolder, { recursive: true });
+
+                            const pdfFilename = `stage_summary_${item.tenderId}.pdf`;
+                            const pdfPath = path.join(tenderFolder, pdfFilename);
+
+                            // Prevent duplicate scrapes if already complete in JSON and PDF exists on disk
+                            const alreadyScraped = scrapedResults.some(r => r.TenderID === item.tenderId && r.StatusCategory === statusOpt.text);
+                            if (alreadyScraped && fs.existsSync(pdfPath)) {
+                                console.log(`      Tender ${item.tenderId} already scraped under status "${statusOpt.text}" and PDF exists on disk. Skipping.`);
+                                continue;
+                            }
 
                             let downloadedPdfs = [];
 
@@ -751,6 +916,10 @@ function saveResultsToFiles() {
 
                                 } catch (err) {
                                     console.error(`      Error navigating/downloading for tender ${item.tenderId}:`, err.message);
+                                    const msg = err.message.toLowerCase();
+                                    if (msg.includes('timeout') || msg.includes('protocol') || msg.includes('close') || msg.includes('detached') || msg.includes('session')) {
+                                        throw err;
+                                    }
                                 }
                             }
 
@@ -800,6 +969,11 @@ function saveResultsToFiles() {
                         }
                     }
                     } catch (kwErr) {
+                        const msg = kwErr.message.toLowerCase();
+                        if (msg.includes('timeout') || msg.includes('protocol') || msg.includes('close') || msg.includes('detached') || msg.includes('session') || msg.includes('failed to solve captcha')) {
+                            console.error(`  [Fatal] Critical browser error on keyword "${keyword}": ${kwErr.message}. Bubbling up to trigger browser restart...`);
+                            throw kwErr;
+                        }
                         console.warn(`  [SKIP] Error on keyword "${keyword}": ${kwErr.message}. Continuing...`);
                         // Try to get back to the status page so next keyword can run
                         await page.goto(statusPageUrl, { waitUntil: 'networkidle2' }).catch(() => {});
@@ -811,22 +985,25 @@ function saveResultsToFiles() {
             checkpoint.keywordIndex = 0;
         }
 
-        // All done — delete checkpoint
-        if (fs.existsSync(CHECKPOINT_PATH)) fs.unlinkSync(CHECKPOINT_PATH);
-        console.log('\n======================================================');
-        console.log('SCRAPING COMPLETED SUCCESSFULLY!');
-        console.log('======================================================\n');
+            // All done — delete checkpoint
+            if (fs.existsSync(CHECKPOINT_PATH)) fs.unlinkSync(CHECKPOINT_PATH);
+            console.log('\n======================================================');
+            console.log('SCRAPING RUN COMPLETED SUCCESSFULLY!');
+            console.log('Sleeping for 5 minutes before starting next run...');
+            console.log('======================================================\n');
+            
+            // Reset checkpoint state for the next run
+            checkpoint = { portalIndex: 0, statusIndex: 0, keywordIndex: 0 };
 
-    } catch (err) {
-        console.error('Fatal error during scraping session:', err.message);
-        console.log('[AUTO-RESTART] Restarting scraper in 5 seconds...');
-        await browser.close().catch(() => {});
-        await new Promise(r => setTimeout(r, 5000));
-        // Respawn
-        const { execFile } = require('child_process');
-        execFile(process.execPath, [__filename], { detached: true, stdio: 'inherit' }).unref();
-    } finally {
-        try { await browser.close(); } catch(e) {}
+        } catch (err) {
+            console.error('Fatal error during scraping session:', err.message);
+            console.log('[AUTO-RESTART] Restarting loop in 15 seconds...');
+        } finally {
+            try { await browser.close(); } catch(e) {}
+        }
+
+        // Wait before starting the next loop iteration (15s if it crashed, 5m if it finished successfully)
+        await new Promise(r => setTimeout(r, fs.existsSync(CHECKPOINT_PATH) ? 15000 : 300000));
     }
 })();
 

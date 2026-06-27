@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simple Tender PDF Extractor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090b11;
+      --card-bg: #111422;
+      --card-border: #1f253d;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-glow: rgba(59, 130, 246, 0.15);
+      --success: #10b981;
+      --success-glow: rgba(16, 185, 129, 0.15);
+      --warning: #f59e0b;
+      --warning-glow: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --danger-glow: rgba(239, 68, 68, 0.15);
+      --accent: #8b5cf6;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px;
+      min-height: 100vh;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.08) 0px, transparent 50%);
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .meta {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .status-panel {
+      text-align: right;
+    }
+
+    .count {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.25);
+    }
+
+    .updated-badge {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 24px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(10px);
+    }
+
+    .search-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      flex: 1;
+      min-width: 280px;
+    }
+
+    .search-input-wrapper svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 12px 16px 12px 42px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: rgba(11, 14, 26, 0.6);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: all 0.3s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    button {
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      outline: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      box-shadow: 0 4px 12px var(--primary-glow);
+    }
+
+    .btn-primary:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .table-container {
+      overflow-x: auto;
+      overflow-y: auto;
+      max-height: 600px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(11, 14, 26, 0.4);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 16px 20px;
+      font-size: 14px;
+      border-bottom: 1px solid rgba(31, 37, 61, 0.5);
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      background: #111422;
+      z-index: 10;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    tbody tr:hover {
+      background: rgba(59, 130, 246, 0.04);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .portal-info {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .tender-id {
+      font-weight: 700;
+      color: #a78bfa;
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-aoc {
+      background: var(--success-glow);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+    }
+
+    .badge-tech {
+      background: var(--primary-glow);
+      color: var(--primary);
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .badge-fin {
+      background: rgba(139, 92, 246, 0.15);
+      color: #a78bfa;
+      border: 1px solid rgba(139, 92, 246, 0.2);
+    }
+
+    .badge-cancelled {
+      background: var(--danger-glow);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+
+    .badge-warning {
+      background: var(--warning-glow);
+      color: var(--warning);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+
+    .keyword-pill {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 2px;
+    }
+
+    .pdf-btn {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 12px;
+      transition: all 0.2s;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .pdf-btn:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .empty-row {
+      color: var(--text-muted);
+      text-align: center;
+      padding: 48px;
+      font-style: italic;
+    }
+
+    .loading-pulse {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      margin-right: 8px;
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Tender Summary Dashboard</h1>
+        <div class="meta">Overview of scraped portals and keywords. Click a row to view complete details.</div>
+      </div>
+      <div class="status-panel">
+        <div class="count" id="countBadge"><span class="loading-pulse"></span>0 Tenders</div>
+        <div class="updated-badge" id="updatedTime">Updated: -</div>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="search-row">
+        <div class="search-input-wrapper">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input type="text" id="qInput" class="search-input" placeholder="Search by Portal Name, Tender ID, Status or Keywords..." />
+        </div>
+        <button id="searchBtn" class="btn-primary">
+          <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          Search
+        </button>
+        <button id="clearBtn" class="btn-secondary">Clear</button>
+        <button id="refreshBtn" class="btn-secondary">
+          <svg style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89H18v3z"/>
+          </svg>
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0; overflow:hidden">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:30%">Tender Portal / ID</th>
+              <th style="width:20%">Tender Status</th>
+              <th style="width:30%">Keyword</th>
+              <th style="width:20%">Extracted PDF</th>
+            </tr>
+          </thead>
+          <tbody id="tenderRows">
+            <tr>
+              <td colspan="4" class="empty-row">Loading tender summary...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let tenderDataList = [];
+    let keywordList = [];
+
+    // Helper functions
+    function cleanPortalName(portal) {
+      if (!portal) return '-';
+      try {
+        if (portal.startsWith('http://') || portal.startsWith('https://')) {
+          return new URL(portal).hostname;
+        }
+      } catch(e) {}
+      return portal;
+    }
+
+    async function loadKeywords() {
+      try {
+        const res = await fetch('keywords.json?' + Date.now());
+        if (!res.ok) return [];
+        const obj = await res.json();
+        const cols = obj.columns || {};
+        const keys = [];
+        for (const k of Object.keys(cols)) {
+          for (const v of cols[k]) {
+            keys.push(v.toString().toLowerCase());
+          }
+        }
+        keywordList = Array.from(new Set(keys));
+        return keywordList;
+      } catch (e) {
+        console.warn('Could not load keywords.json', e);
+        return [];
+      }
+    }
+
+    function matchKeywordsFor(t) {
+      const raw = t.raw || {};
+      function gatherByKeyRx(rx) {
+        const parts = [];
+        for (const k of Object.keys(raw)) {
+          if (rx.test(k) && raw[k]) parts.push(String(raw[k]));
+        }
+        return parts.join(' ');
+      }
+      
+      const aocText = gatherByKeyRx(/aoc|contract date|total contract value|contract value|award(ed)? value/i);
+      const techText = gatherByKeyRx(/technical bid|technical evaluation|technical bid opening|technical/i);
+      const allText = [t.title || '', t.organisationChain || '', JSON.stringify(raw)].join(' ');
+      const finText = (t.fin || []).map(x => [x.bidderName || x.BidderName || '', x.value || x.Value || ''].join(' ')).join(' ');
+      const retenderText = gatherByKeyRx(/retender|re-?tender|reinvite/i);
+      const cancelText = gatherByKeyRx(/cancel|cancelled|withdrawn|terminated/i);
+
+      const buckets = [
+        ['AOC', aocText],
+        ['Technical', techText],
+        ['All', allText],
+        ['Financial', finText],
+        ['Retender', retenderText],
+        ['Cancel', cancelText]
+      ];
+      
+      const found = [];
+      const used = new Set();
+      
+      for (const [bucketName, text] of buckets) {
+        if (!text) continue;
+        const hay = text.toLowerCase();
+        for (const k of keywordList) {
+          if (!k) continue;
+          const key = k.toLowerCase();
+          if (hay.includes(key) && !used.has(key)) {
+            used.add(key);
+            found.push(k.toUpperCase());
+          }
+        }
+        if (found.length) break;
+      }
+
+      if (!found.length) {
+        const fullHay = [aocText, techText, allText, finText, retenderText, cancelText].join(' ').toLowerCase();
+        for (const k of keywordList) {
+          if (k && fullHay.includes(k.toLowerCase())) {
+            found.push(k.toUpperCase());
+          }
+        }
+      }
+      return found;
+    }
+
+    function determineStatus(t) {
+      const raw = t.raw || {};
+      
+      // Explicit status check from tender_details
+      const explicitStatus = raw.StatusCategory || raw.Status || raw.tenderStatus || raw.TenderStatus;
+      if (explicitStatus) {
+        if (explicitStatus === 'AOC') return 'AOC';
+        if (explicitStatus.toLowerCase().includes('technical')) return 'Technical';
+        if (explicitStatus.toLowerCase().includes('financial')) return 'Financial';
+        if (explicitStatus.toLowerCase().includes('cancel')) return 'Cancelled';
+        if (explicitStatus.toLowerCase().includes('retender')) return 'Retender';
+        return explicitStatus;
+      }
+
+      // Implicit checks for pdf_extracted_data
+      if (t.contractValue || t.contractDate || t.awardedSummary || (t.awarded && t.awarded.length > 0)) {
+        return 'AOC';
+      }
+      if (t.fin && t.fin.length > 0) {
+        return 'Financial';
+      }
+      if (t.bids && t.bids.length > 0) {
+        return 'Technical';
+      }
+      
+      return 'Scraped';
+    }
+
+    function getStatusBadgeClass(status) {
+      const s = status.toUpperCase();
+      if (s.includes('AOC')) return 'badge-aoc';
+      if (s.includes('TECH')) return 'badge-tech';
+      if (s.includes('FIN')) return 'badge-fin';
+      if (s.includes('CANCEL')) return 'badge-cancelled';
+      if (s.includes('RETENDER')) return 'badge-warning';
+      return 'badge-secondary';
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tenderRows');
+      const q = document.getElementById('qInput').value.trim().toLowerCase();
+
+      const filtered = tenderDataList.filter(t => {
+        if (!q) return true;
+        const keywordsMatched = (t.keywordsMatched || []).join(' ').toLowerCase();
+        const searchHay = [
+          t.id.toLowerCase(),
+          cleanPortalName(t.portal).toLowerCase(),
+          t.status.toLowerCase(),
+          t.keyword.toLowerCase(),
+          keywordsMatched
+        ].join(' ');
+        return searchHay.includes(q);
+      });
+
+      document.getElementById('countBadge').innerHTML = `<span class="loading-pulse"></span>${filtered.length} Tenders`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-row">No tenders match your search.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const keywords = t.keywordsMatched && t.keywordsMatched.length 
+          ? t.keywordsMatched.map(k => `<span class="keyword-pill">${k}</span>`).join('') 
+          : (t.keyword ? `<span class="keyword-pill">${t.keyword.toUpperCase()}</span>` : '-');
+
+        const badgeClass = getStatusBadgeClass(t.status);
+
+        const pdfs = t.pdfs || [];
+        const pdfHtml = pdfs.length > 0
+          ? pdfs.map(p => `<a href="${p.replace(/\\/g, '/')}" target="_blank" class="pdf-btn" onclick="event.stopPropagation()">📄 View PDF</a>`).join(' ')
+          : '<span style="color:#64748b;font-style:italic">-</span>';
+
+        return `
+          <tr onclick="navigateToDetailed('${t.id}')">
+            <td>
+              <div class="tender-id">${t.id}</div>
+              <div class="portal-info">${cleanPortalName(t.portal)}</div>
+            </td>
+            <td>
+              <span class="badge ${badgeClass}">${t.status}</span>
+            </td>
+            <td>
+              ${keywords}
+            </td>
+            <td>
+              ${pdfHtml}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function navigateToDetailed(tenderId) {
+      window.location.href = `detailed_dashboard.html?q=${encodeURIComponent(tenderId)}`;
+    }
+
+    async function fetchTenders() {
+      try {
+        document.getElementById('updatedTime').textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        await loadKeywords();
+
+        // 1. Try scraped_tenders.json first
+        let res = await fetch('scraped_tenders.json?' + Date.now()).catch(() => null);
+        if (res && res.ok) {
+          const arr = await res.json();
+          tenderDataList = arr.map(t => {
+            const id = t.TenderID || t.tender_id || t.tenderId || t.id || '-';
+            const portal = t.Portal || t.portal || '-';
+            const title = t.CleanTitle || t.TitleAndRefNo || '-';
+            const organisationChain = t.OrganisationChain || t.org || '';
+            const keyword = t.Keyword || t.keyword || '';
+            const status = t.StatusCategory || t.TenderStage || 'Scraped';
+            
+            let pdfs = [];
+            if (Array.isArray(t.DownloadedPDFs)) {
+              pdfs = t.DownloadedPDFs.filter(Boolean);
+            } else if (t.DownloadedPDFs) {
+              pdfs = [t.DownloadedPDFs];
+            }
+
+            const node = {
+              raw: t, id, portal, title, organisationChain, keyword, status, pdfs,
+              fin: [], awarded: [], bids: []
+            };
+            const extraKeys = matchKeywordsFor(node);
+            node.keywordsMatched = Array.from(new Set([keyword.toUpperCase(), ...extraKeys].filter(Boolean)));
+            return node;
+          });
+          renderTable();
+          return;
+        }
+
+        // 2. Try pdf_extracted_data.json
+        res = await fetch('pdf_extracted_data.json?' + Date.now()).catch(() => null);
+        if (res && res.ok) {
+          const arr = await res.json();
+          tenderDataList = arr.map(r => {
+            const id = r.tenderId || r.tenderID || r.TenderID || '-';
+            const portal = r.portal || r.Portal || '-';
+            const title = r.tenderTitle || r.tender_title || '-';
+            const organisationChain = r.organisation || r.organisationChain || '';
+            const fin = (r.financialBids || []).map(f => ({ BidNumber: f.bidNumber || '', BidderName: f.bidderName || '', Rank: f.rank || '', Value: f.value || 0 }));
+            const awarded = (r.awardedBids || []).map(a => ({ BidNumber: a.bidNumber || '', BidderName: a.bidderName || '', Value: a.value || 0 }));
+            const bids = (r.bids || []).map(b => ({ BidNumber: b.bidNumber || '', BidderName: b.bidderName || '', SubmittedDate: b.SubmittedDate || '', Status: b.Status || '', Remarks: b.Remarks || '', UpdatedOn: b.UpdatedOn || '' }));
+            const awardedSummary = r.l1Winner ? { bidder: r.l1Winner, value: r.l1Value } : (awarded[0] ? { bidder: awarded[0].BidderName, value: awarded[0].Value } : null);
+            
+            const node = {
+              raw: r, id, portal, title, organisationChain, fin, awarded, bids, awardedSummary,
+              contractValue: r.contractValue || 0,
+              contractDate: r.contractDate || '',
+              contractDays: r.workCompletionDays || '',
+              keyword: '',
+              pdfs: r.pdfPath ? [r.pdfPath] : []
+            };
+            node.keywordsMatched = matchKeywordsFor(node);
+            node.status = determineStatus(node);
+            return node;
+          });
+          renderTable();
+          return;
+        }
+
+        // 3. Fallback to tender_details.json
+        res = await fetch('tender_details.json?' + Date.now()).catch(() => null);
+        if (res && res.ok) {
+          const obj = await res.json();
+          tenderDataList = Object.values(obj || {}).map(t => {
+            const id = t.TenderID || t.tender_id || t.tenderId || t.id || '-';
+            const portal = t.Portal || t.portal || '-';
+            const title = t.Title || t.TenderTitle || '-';
+            const keyword = t.Keyword || t.keyword || '';
+            const pdfs = Array.isArray(t.DownloadedPDFs) ? t.DownloadedPDFs.filter(Boolean) : (t.DownloadedPDFs ? [t.DownloadedPDFs] : []);
+            
+            // Normalize structure
+            function firstArray(obj, names) {
+              for(const n of names) { if (Array.isArray(obj[n]) && obj[n].length) return obj[n]; }
+              for(const k of Object.keys(obj||{})) if (Array.isArray(obj[k]) && obj[k].length && typeof obj[k][0] === 'object') return obj[k];
+              return null;
+            }
+            const bids = Array.isArray(t.bids) ? t.bids : firstArray(t, ['Bids','bids','BidList']) || [];
+            const fin = Array.isArray(t.financialBids) ? t.financialBids : firstArray(t, ['FinancialEvaluation','financialBids','Financial']) || [];
+            const awarded = Array.isArray(t.awardedBids) ? t.awardedBids : firstArray(t, ['AwardedBids','Awarded','Award']) || [];
+            const awardedTop = (awarded && awarded[0]) || null;
+            const awardedSummary = awardedTop ? { bidder: awardedTop.BidderName || awardedTop.bidder || awardedTop.Name || '-', value: awardedTop.Value || awardedTop.Amount || '-' } : null;
+
+            const node = {
+              raw: t, id, portal, title, keyword, pdfs, bids, fin, awarded, awardedSummary,
+              organisationChain: t.OrganisationChain || t.org || '',
+              contractValue: t.contractValue || '',
+              contractDate: t.contractDate || '',
+              contractDays: t.contractDays || ''
+            };
+            node.keywordsMatched = matchKeywordsFor(node);
+            node.status = determineStatus(node);
+            return node;
+          });
+          renderTable();
+        } else {
+          document.getElementById('tenderRows').innerHTML = `<tr><td colspan="4" class="empty-row">Error loading data (No data source available).</td></tr>`;
+        }
+      } catch (e) {
+        console.error(e);
+        document.getElementById('tenderRows').innerHTML = `<tr><td colspan="4" class="empty-row">Error fetching tenders list.</td></tr>`;
+      }
+    }
+
+    // Set up events
+    document.getElementById('searchBtn').addEventListener('click', renderTable);
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      document.getElementById('qInput').value = '';
+      renderTable();
+    });
+    document.getElementById('refreshBtn').addEventListener('click', fetchTenders);
+    document.getElementById('qInput').addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') {
+        renderTable();
+      }
+    });
+
+    // Initialize
+    fetchTenders();
+    setInterval(fetchTenders, 10000);
+  </script>
+</body>
+</html>
